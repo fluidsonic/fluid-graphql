@@ -8,7 +8,7 @@ class ObjectFieldExistenceRuleTest {
 	@Test
 	fun testAcceptsFieldNamesThatExist() {
 		assertValidationRule(
-			rule = ObjectFieldExistenceRule,
+			rule = ::ObjectFieldExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -30,7 +30,7 @@ class ObjectFieldExistenceRuleTest {
 	@Test
 	fun testIgnoresFieldOnNonInputTypeNestedInInputType() {
 		assertValidationRule(
-			rule = ObjectFieldExistenceRule,
+			rule = ::ObjectFieldExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -54,7 +54,7 @@ class ObjectFieldExistenceRuleTest {
 	@Test
 	fun testRejectsFieldNamesThatDontExist() {
 		assertValidationRule(
-			rule = ObjectFieldExistenceRule,
+			rule = ::ObjectFieldExistenceRule,
 			errors = listOf(
 				"""
 					Unknown field 'doesNotExist' for input object type 'Input'.

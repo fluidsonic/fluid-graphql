@@ -9,7 +9,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// GraphQL Spec §2.12 — Type References
+// GraphQL Spec — Type References
+// https://spec.graphql.org/draft/#sec-Type-References
 class TypeReferenceTests {
 
 	@Test

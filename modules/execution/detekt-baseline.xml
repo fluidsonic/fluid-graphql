@@ -53,6 +53,8 @@
     <ID>SwallowedException:DefaultExecutorContext.kt:DefaultExecutorContext$exception: GErrorException</ID>
     <ID>ThrowsCount:DefaultExecutorContext.kt:DefaultExecutorContext$inline fun &lt;Result> withExceptionHandler: Result</ID>
     <ID>TooGenericExceptionCaught:DefaultExecutorContext.kt:DefaultExecutorContext$exception: Throwable</ID>
+    <ID>TooManyFunctions:GValidationVisitor.kt:GValidationVisitor</ID>
+    <ID>TooManyFunctions:GValidationVisitor.kt:GValidationVisitor$Adapter : Typed</ID>
     <ID>TooManyFunctions:NodeInputConverter.kt:NodeInputConverter</ID>
   </CurrentIssues>
 </SmellBaseline>

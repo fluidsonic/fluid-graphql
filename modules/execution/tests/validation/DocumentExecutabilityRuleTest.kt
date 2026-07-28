@@ -8,7 +8,7 @@ class DocumentExecutabilityRuleTest {
 	@Test
 	fun testAcceptsSingleOperation() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = emptyList(),
 			document = "{ id: ID }",
 			schema = "type Query { id: ID }",
@@ -18,7 +18,7 @@ class DocumentExecutabilityRuleTest {
 	@Test
 	fun testRejectsZeroOperations() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf("In order to be executable, the document must contain at least one operation definition."),
 			document = """
 				|fragment f on Query { id: ID }
@@ -30,7 +30,7 @@ class DocumentExecutabilityRuleTest {
 	@Test
 	fun testRejectsTypeDefinitions() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf(
 				"""
 					In order to be executable, the document must contain only executable definitions.
@@ -52,7 +52,7 @@ class DocumentExecutabilityRuleTest {
 	@Test
 	fun testRejectsTypeExtensions() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf(
 				"""
 				In order to be executable, the document must contain only executable definitions.

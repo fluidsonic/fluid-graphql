@@ -1,20 +1,20 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Fragment-Name-Uniqueness
-internal class FragmentDefinitionUsageRule : ValidationRule() {
+// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+internal class FragmentDefinitionUsageRule(context: GValidationContext) : ValidationRule(context) {
 
 	private val fragmentDefinitions = mutableListOf<GFragmentDefinition>()
 	private val operationDefinitions = mutableListOf<GOperationDefinition>()
 
 	// Both definition lists are collected while the document's subtree is traversed, so which fragments went unused
 	// is only known once the traversal leaves the document again.
-	override fun onDocument(document: GDocument, data: ValidationContext, visit: Visit) {
+	override fun onDocument(document: GDocument, visit: GValidationVisit) {
 		visit.afterChildren {
 			val referencedFragmentNames = mutableSetOf<String>()
 
 			for (operationDefinition in operationDefinitions) {
 				collectReferencedFragmentNames(
-					document = data.document,
+					document = context.document,
 					set = operationDefinition.selectionSet,
 					target = referencedFragmentNames,
 				)
@@ -26,7 +26,7 @@ internal class FragmentDefinitionUsageRule : ValidationRule() {
 				.values
 				.map { it.first() }
 				.forEach { fragment ->
-					data.reportError(
+					context.reportError(
 						message = "Fragment '${fragment.name}' is not used by any operation.",
 						nodes = listOf(fragment.nameNode),
 					)
@@ -34,50 +34,49 @@ internal class FragmentDefinitionUsageRule : ValidationRule() {
 		}
 	}
 
-	override fun onFragmentDefinition(definition: GFragmentDefinition, data: ValidationContext, visit: Visit) {
+	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {
 		fragmentDefinitions += definition
 	}
 
-	override fun onOperationDefinition(definition: GOperationDefinition, data: ValidationContext, visit: Visit) {
+	override fun onOperationDefinition(definition: GOperationDefinition, visit: GValidationVisit) {
 		operationDefinitions += definition
 	}
 
+	// An explicit work list rather than recursion. Selection-set nesting is bounded by the recursive-descent parser,
+	// but a fragment spread leads to a selection set that is *not* nested inside this one: a chain of N fragments
+	// spreading one another has a parse nesting of 1, so recursing per spread would be bounded by the stack instead —
+	// and a `StackOverflowError` escapes `GDocument.validate` entirely.
 	private fun collectReferencedFragmentNames(document: GDocument, set: GSelectionSet, target: MutableSet<String>) {
-		for (selection in set.selections) {
-			when (selection) {
-				is GFieldSelection ->
-					selection.selectionSet?.let { subset ->
-						collectReferencedFragmentNames(
-							document = document,
-							set = subset,
-							target = target,
-						)
-					}
+		val pending = ArrayDeque<GSelectionSet>()
+		pending.addLast(set)
 
-				is GFragmentSelection -> {
-					if (!target.add(selection.name)) {
-						return
-					}
-
-					val definition = document.fragment(selection.name)
-						?: return // Cannot visit nonexistent fragment.
-
-					collectReferencedFragmentNames(
-						document = document,
-						set = definition.selectionSet,
-						target = target,
-					)
-				}
-
-				is GInlineFragmentSelection ->
-					collectReferencedFragmentNames(
-						document = document,
-						set = selection.selectionSet,
-						target = target,
-					)
+		while (pending.isNotEmpty()) {
+			for (selection in pending.removeLast().selections) {
+				recordReferencedFragmentName(document = document, selection = selection, target = target, pending = pending)
 			}
 		}
 	}
 
-	companion object : Factory(::FragmentDefinitionUsageRule)
+	// Returning early here is what `continue` in the loop above would mean, and never what `return` from the loop would:
+	// a spread already recorded, or one naming a fragment the document does not define, says nothing about the spreads
+	// that follow it in the same selection set. Abandoning the set used to leave those unrecorded, so their fragments
+	// were reported as unused.
+	private fun recordReferencedFragmentName(document: GDocument, selection: GSelection, target: MutableSet<String>, pending: ArrayDeque<GSelectionSet>) {
+		when (selection) {
+			is GFieldSelection -> selection.selectionSet?.let { pending.addLast(it) }
+
+			is GFragmentSelection -> {
+				if (!target.add(selection.name)) {
+					return
+				}
+
+				val definition = document.fragment(selection.name)
+					?: return // Cannot visit nonexistent fragment.
+
+				pending.addLast(definition.selectionSet)
+			}
+
+			is GInlineFragmentSelection -> pending.addLast(selection.selectionSet)
+		}
+	}
 }

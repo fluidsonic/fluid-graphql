@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.4.1 — Argument Names
+// GraphQL Spec — Argument Names
+// https://spec.graphql.org/draft/#sec-Argument-Names
 class Sec5_4_1_ArgumentNamesTests {
 
 	@Test
 	fun testAcceptsKnownArgOnField() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: "value") }
@@ -25,7 +26,7 @@ class Sec5_4_1_ArgumentNamesTests {
 	@Test
 	fun testAcceptsKnownArgOnDirective() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field @skip(if: false) }
@@ -39,7 +40,7 @@ class Sec5_4_1_ArgumentNamesTests {
 	@Test
 	fun testRejectsUnknownArgOnField() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = listOf(
 				"""
 				Unknown argument 'unknown' for field 'Query.field'.
@@ -61,7 +62,7 @@ class Sec5_4_1_ArgumentNamesTests {
 	@Test
 	fun testRejectsUnknownArgOnDirective() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = listOf(
 				"""
 				Unknown argument 'unknown' for directive 'skip'.
@@ -83,7 +84,7 @@ class Sec5_4_1_ArgumentNamesTests {
 	@Test
 	fun testAcceptsMultipleValidArgs() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg1: "a", arg2: 1) }

@@ -8,7 +8,7 @@ class ArgumentRequirementRuleTest {
 	@Test
 	fun testAcceptsAbsenceOfArgumentsWithDefaultValue() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = "{ id }",
 			schema = """
@@ -25,7 +25,7 @@ class ArgumentRequirementRuleTest {
 	@Test
 	fun testAcceptsAbsenceOfNullableArguments() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -46,7 +46,7 @@ class ArgumentRequirementRuleTest {
 	@Test
 	fun testRejectsAbsenceOfRequiredArguments() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = listOf(
 				"""
 					Selection of field 'id' is missing required argument 'arg1'.
@@ -90,7 +90,7 @@ class ArgumentRequirementRuleTest {
 	@Test
 	fun testRejectsAbsenceOfMultipleRequiredArguments() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = listOf(
 				"""
 					Selection of field 'id' is missing required arguments 'arg1' and 'arg3'.

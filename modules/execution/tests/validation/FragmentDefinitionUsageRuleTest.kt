@@ -8,7 +8,7 @@ class FragmentDefinitionUsageRuleTest {
 	@Test
 	fun testAcceptsFragmentsReferencedByAnOperation() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -35,7 +35,7 @@ class FragmentDefinitionUsageRuleTest {
 	@Test
 	fun testIgnoresRecursiveReferences() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -55,10 +55,61 @@ class FragmentDefinitionUsageRuleTest {
 		)
 	}
 
+	// A spread naming a fragment the document does not define says nothing about the spreads that follow it in the same
+	// selection set. `FragmentSelectionExistenceRule` owns the "does not exist" error; this rule must stay silent, and
+	// must still see `used`.
+	@Test
+	fun testKeepsScanningTheSelectionSetAfterADanglingSpread() {
+		assertValidationRule(
+			rule = ::FragmentDefinitionUsageRule,
+			errors = emptyList(),
+			document = """
+				|{
+				|  ...missing
+				|  ...used
+				|}
+				|
+				|fragment used on Query {
+				|  name
+				|}
+			""",
+			schema = """
+				|type Query { name: String }
+			""",
+		)
+	}
+
+	// Same for a spread whose fragment was already recorded: the repeat is not a reason to stop.
+	@Test
+	fun testKeepsScanningTheSelectionSetAfterARepeatedSpread() {
+		assertValidationRule(
+			rule = ::FragmentDefinitionUsageRule,
+			errors = emptyList(),
+			document = """
+				|{
+				|  ...first
+				|  ...first
+				|  ...second
+				|}
+				|
+				|fragment first on Query {
+				|  name
+				|}
+				|
+				|fragment second on Query {
+				|  other
+				|}
+			""",
+			schema = """
+				|type Query { name: String, other: String }
+			""",
+		)
+	}
+
 	@Test
 	fun testRejectsUnreferencedFragments() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = listOf(
 				"""
 					Fragment 'nameFragment' is not used by any operation.

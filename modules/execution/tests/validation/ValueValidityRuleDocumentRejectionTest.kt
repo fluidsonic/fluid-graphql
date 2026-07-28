@@ -8,7 +8,7 @@ class ValueValidityRuleDocumentRejectionTest {
 	@Test
 	fun testRejectsValuesOfIncorrectTypeInDocument() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = variableDefaultValueErrors + argumentValueErrors + inputObjectFieldValueErrors,
 			document = """
 				|query someQuery(

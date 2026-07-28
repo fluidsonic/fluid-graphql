@@ -8,7 +8,7 @@ class ObjectFieldRequirementRuleTest {
 	@Test
 	fun testAcceptsAbsenceOfOptionalFields() {
 		assertValidationRule(
-			rule = ObjectFieldRequirementRule,
+			rule = ::ObjectFieldRequirementRule,
 			errors = emptyList(),
 			document = "{ id(input: { required: true }) }",
 			schema = """
@@ -27,7 +27,7 @@ class ObjectFieldRequirementRuleTest {
 	@Test
 	fun testRejectsAbsenceOfRequiredFields() {
 		assertValidationRule(
-			rule = ObjectFieldRequirementRule,
+			rule = ::ObjectFieldRequirementRule,
 			errors = listOf(
 				"""
 					Value for Input type 'Input' is missing required fields 'required1' and 'required2'.

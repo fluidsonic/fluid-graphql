@@ -1,43 +1,43 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Fragment-spread-target-defined
-internal object FragmentSelectionPossibilityRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Is-Possible
+internal class FragmentSelectionPossibilityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onFragmentSelection(selection: GFragmentSelection, data: ValidationContext, visit: Visit) {
-		val definition = data.relatedFragmentDefinition
+	override fun onFragmentSelection(selection: GFragmentSelection, visit: GValidationVisit) {
+		val definition = context.relatedFragmentDefinition
 			?: return // Cannot validate nonexistent fragment.
 
-		val parentType = data.relatedParentType as? GCompositeType
+		val parentType = context.relatedParentType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
-		val type = data.relatedType as? GCompositeType
+		val type = context.relatedType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
-		val possibleParentTypes = data.schema.getPossibleTypes(parentType).toHashSet()
-		val possibleTypes = data.schema.getPossibleTypes(type)
+		val possibleParentTypes = context.schema.getPossibleTypes(parentType).toHashSet()
+		val possibleTypes = context.schema.getPossibleTypes(type)
 		val intersectionTypes = possibleTypes.intersect(possibleParentTypes)
 		if (intersectionTypes.isNotEmpty()) {
 			return // Fragment type condition can match.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "Fragment '${selection.name}' on '${type.name}' will never match the unrelated type '${parentType.name}'.",
 			nodes = listOf(selection.nameNode, definition.typeCondition, type.nameNode, parentType.nameNode),
 		)
 	}
 
-	override fun onInlineFragmentSelection(selection: GInlineFragmentSelection, data: ValidationContext, visit: Visit) {
+	override fun onInlineFragmentSelection(selection: GInlineFragmentSelection, visit: GValidationVisit) {
 		val typeCondition = selection.typeCondition
 			?: return // Fragment always matches.
 
-		val parentType = data.relatedParentType as? GCompositeType
+		val parentType = context.relatedParentType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
-		val type = data.relatedType as? GCompositeType
+		val type = context.relatedType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
-		val possibleParentTypes = data.schema.getPossibleTypes(parentType).toHashSet()
-		val possibleTypes = data.schema.getPossibleTypes(type)
+		val possibleParentTypes = context.schema.getPossibleTypes(parentType).toHashSet()
+		val possibleTypes = context.schema.getPossibleTypes(type)
 		val intersectionTypes = possibleTypes.intersect(possibleParentTypes)
 		if (intersectionTypes.isNotEmpty()) {
 			return // Fragment type condition can match.
@@ -45,12 +45,12 @@ internal object FragmentSelectionPossibilityRule : ValidationRule.Singleton() {
 
 		val relatedNodes = mutableListOf<GNode>(typeCondition)
 
-		val relatedFieldSelection = data.relatedFieldSelection
-		val relatedFragmentDefinition = data.relatedFragmentDefinition
+		val relatedFieldSelection = context.relatedFieldSelection
+		val relatedFragmentDefinition = context.relatedFragmentDefinition
 
 		if (relatedFieldSelection !== null) {
 			relatedNodes += relatedFieldSelection.nameNode
-			data.relatedFieldDefinition?.let { relatedNodes += it.type }
+			context.relatedFieldDefinition?.let { relatedNodes += it.type }
 		} else if (relatedFragmentDefinition !== null) {
 			relatedNodes += relatedFragmentDefinition.typeCondition
 		}
@@ -58,7 +58,7 @@ internal object FragmentSelectionPossibilityRule : ValidationRule.Singleton() {
 		relatedNodes += parentType.nameNode
 		relatedNodes += type.nameNode
 
-		data.reportError(
+		context.reportError(
 			message = "Inline fragment on '${type.name}' will never match the unrelated type '${parentType.name}'.",
 			nodes = relatedNodes,
 		)

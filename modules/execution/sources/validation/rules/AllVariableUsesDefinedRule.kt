@@ -1,20 +1,20 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-All-Variable-Uses-Defined
-internal class AllVariableUsesDefinedRule : ValidationRule() {
+// https://spec.graphql.org/draft/#sec-All-Variable-Uses-Defined
+internal class AllVariableUsesDefinedRule(context: GValidationContext) : ValidationRule(context) {
 
 	private var definedVarNames = mutableSetOf<String>()
 
-	override fun onOperationDefinition(definition: GOperationDefinition, data: ValidationContext, visit: Visit) {
+	override fun onOperationDefinition(definition: GOperationDefinition, visit: GValidationVisit) {
 		definedVarNames = mutableSetOf()
 
 		// The names are collected by `onVariableDefinition` while the operation's subtree is traversed, so they are
 		// only complete once the traversal leaves the operation again.
 		visit.afterChildren {
-			val usages = collectVariableRefs(definition.selectionSet, data.document)
+			val usages = collectVariableRefs(definition, context.document)
 			for ((name, node) in usages) {
 				if (name !in definedVarNames) {
-					data.reportError(
+					context.reportError(
 						message = "Variable '\$$name' is not defined.",
 						nodes = listOf(node),
 					)
@@ -23,9 +23,7 @@ internal class AllVariableUsesDefinedRule : ValidationRule() {
 		}
 	}
 
-	override fun onVariableDefinition(definition: GVariableDefinition, data: ValidationContext, visit: Visit) {
+	override fun onVariableDefinition(definition: GVariableDefinition, visit: GValidationVisit) {
 		definedVarNames += definition.name
 	}
-
-	companion object : Factory(::AllVariableUsesDefinedRule)
 }

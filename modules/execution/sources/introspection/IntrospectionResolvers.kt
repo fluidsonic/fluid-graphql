@@ -35,9 +35,11 @@ private fun <Parent : Any> introspectionResolver(resolve: suspend GFieldResolver
 /**
  * Resolves [ref] against the schema being introspected.
  *
- * @throws IllegalStateException if the schema does not define the referenced type, which means it was not
- *   validated before execution.
+ * @throws IllegalStateException if the schema does not define the referenced type, which no schema built through
+ *   the public API can do — the `GSchema` factory refuses a dangling type reference outright.
  */
+// The failure branch is unreachable and kept deliberately: it turns a future construction path that skips the
+// factory's dangling-reference check into a loud failure rather than a null escaping into an introspection result.
 internal fun GFieldResolverContext.resolveIntrospectedType(ref: GTypeRef): GType = checkNotNull(execution.schema.resolveType(ref)) {
 	"Introspection cannot resolve type '$ref'. The schema should be validated before execution."
 }
@@ -86,14 +88,20 @@ private fun typeFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 			else -> null
 		}
 	},
-	"inputFields" to introspectionResolver<GType> { (it as? GNode.WithArgumentDefinitions)?.argumentDefinitions },
+	"inputFields" to introspectionResolver<GType> { type ->
+		(type as? GNode.WithArgumentDefinitions)
+			?.argumentDefinitions
+			?.filterDeprecated(includeDeprecated = includeDeprecated()) { it.deprecation }
+	},
 	"ofType" to introspectionResolver<GType> { (it as? GWrappingType)?.wrappedType },
 )
 
 private fun fieldFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"name" to introspectionResolver<GFieldDefinition> { it.name },
 	"description" to introspectionResolver<GFieldDefinition> { it.description },
-	"args" to introspectionResolver<GFieldDefinition> { it.argumentDefinitions },
+	"args" to introspectionResolver<GFieldDefinition> { definition ->
+		definition.argumentDefinitions.filterDeprecated(includeDeprecated = includeDeprecated()) { it.deprecation }
+	},
 	"type" to introspectionResolver<GFieldDefinition> { resolveIntrospectedType(it.type) },
 	"isDeprecated" to introspectionResolver<GFieldDefinition> { it.deprecation !== null },
 	"deprecationReason" to introspectionResolver<GFieldDefinition> { it.deprecationReason },
@@ -120,10 +128,19 @@ private fun directiveFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"description" to introspectionResolver<GDirectiveDefinition> { it.description },
 	"isRepeatable" to introspectionResolver<GDirectiveDefinition> { it.isRepeatable },
 	"locations" to introspectionResolver<GDirectiveDefinition> { definition -> definition.locations.map { it.name }.sorted() },
-	"args" to introspectionResolver<GDirectiveDefinition> { it.argumentDefinitions },
+	"args" to introspectionResolver<GDirectiveDefinition> { definition ->
+		definition.argumentDefinitions.filterDeprecated(includeDeprecated = includeDeprecated()) { it.deprecation }
+	},
 )
 
-/** The value of the `includeDeprecated` argument of `__Type.fields` and `__Type.enumValues`. */
+/**
+ * The value of the `includeDeprecated` argument, which every field that answers a list of possibly deprecated members
+ * declares: `__Schema.directives`, `__Type.fields`, `__Type.enumValues`, `__Type.inputFields`, `__Field.args` and
+ * `__Directive.args`.
+ *
+ * The cast cannot fail: the argument is `Boolean!` with a default of `false`, so coercion has either rejected the
+ * request or produced a `Boolean`.
+ */
 private fun GFieldResolverContext.includeDeprecated(): Boolean = arguments["includeDeprecated"] as Boolean
 
 /** Returns [this] unchanged when [includeDeprecated] is `true`, else without the elements [deprecation] marks. */

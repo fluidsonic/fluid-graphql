@@ -8,7 +8,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
-// GraphQL Spec §2.13 — Directives
+// GraphQL Spec — Directives
+// https://spec.graphql.org/draft/#sec-Language.Directives
 class DirectiveTests {
 
 	@Test

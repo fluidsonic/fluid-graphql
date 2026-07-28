@@ -7,7 +7,6 @@ import io.fluidsonic.graphql.GIntType
 import io.fluidsonic.graphql.GListType
 import io.fluidsonic.graphql.GNonNullType
 import io.fluidsonic.graphql.GOperationDefinition
-import io.fluidsonic.graphql.GSchema
 import io.fluidsonic.graphql.GSelectionSet
 import io.fluidsonic.graphql.GStringType
 import io.fluidsonic.graphql.GVariableDefinition
@@ -16,6 +15,7 @@ import io.fluidsonic.graphql.accept
 import io.fluidsonic.graphql.parallelize
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -3522,6 +3522,124 @@ class ParallelVisitorTest {
 		}
 	}
 
+	// A label carries only the node kind, the visitor and the depth, so two structurally identical siblings produce
+	// the same label and a traversal that swapped them would leave the label stream byte-identical. The identity
+	// channel keys every node by its position in its parent's child list instead, which does not depend on the order
+	// the traversal happens to visit siblings in — a swap then reorders the identity stream and is detectable.
+	@Test
+	fun testIdentitiesDistinguishStructurallyIdenticalSiblings() {
+		val target = StackCollectingVisitor.Target()
+
+		val document = GDocument.parse(
+			"""
+			|query {
+			|   field { inner }
+			|   field { inner }
+			|}
+			""".trimMargin(),
+		).valueWithoutErrorsOrThrow()
+
+		document.accept(StackCollectingVisitor(target = target), data = StackCollectingVisitor.Data())
+
+		val firstFieldSelection = target.events.filter { it.isEnter }.map { it.entry }.first { it.label == "FieldSelection(3)" }
+		val secondFieldSelection = target.events.filter { it.isEnter }.map { it.entry }.last { it.label == "FieldSelection(3)" }
+
+		assertEquals(
+			actual = firstFieldSelection.label,
+			expected = secondFieldSelection.label,
+			message = "The two sibling field selections must be indistinguishable by label — that is the gap the identity channel fills.",
+		)
+		assertNotEquals(
+			actual = firstFieldSelection.nodeIdentity,
+			illegal = secondFieldSelection.nodeIdentity,
+			message = "The two sibling field selections must have different identities.",
+		)
+
+		assertEquals(
+			actual = target.enteredIdentities,
+			expected = listOf(
+				"root",
+				"root[0]",
+				"root[0][0]",
+				"root[0][0][0]",
+				"root[0][0][0][0]",
+				"root[0][0][0][1]",
+				"root[0][0][0][1][0]",
+				"root[0][0][0][1][0][0]",
+				"root[0][0][1]",
+				"root[0][0][1][0]",
+				"root[0][0][1][1]",
+				"root[0][0][1][1][0]",
+				"root[0][0][1][1][0][0]",
+			),
+		)
+		assertEquals(
+			actual = target.leftIdentities,
+			expected = listOf(
+				"root[0][0][0][0]",
+				"root[0][0][0][1][0][0]",
+				"root[0][0][0][1][0]",
+				"root[0][0][0][1]",
+				"root[0][0][0]",
+				"root[0][0][1][0]",
+				"root[0][0][1][1][0][0]",
+				"root[0][0][1][1][0]",
+				"root[0][0][1][1]",
+				"root[0][0][1]",
+				"root[0][0]",
+				"root[0]",
+				"root",
+			),
+		)
+	}
+
+	// One identity per visitor per node, in a single stream — the form a traversal-invariance gate can compare
+	// byte-for-byte across a rewrite of the coordinator.
+	@Test
+	fun testIdentityTraceCoversEveryVisitorOfAParallelTraversal() {
+		val target = StackCollectingVisitor.Target()
+
+		val document = GDocument.parse("query { field }").valueWithoutErrorsOrThrow()
+
+		document.accept(breadthVisitors(target).parallelize(), data = StackCollectingVisitor.Data())
+
+		assertEquals(
+			actual = target.identityTrace,
+			expected = listOf(
+				"enter root.A",
+				"enter root.B",
+				"enter root.C",
+				"enter root[0].A",
+				"enter root[0].B",
+				"enter root[0].C",
+				"enter root[0][0].A",
+				"enter root[0][0].B",
+				"enter root[0][0].C",
+				"enter root[0][0][0].A",
+				"enter root[0][0][0].B",
+				"enter root[0][0][0].C",
+				"enter root[0][0][0][0].A",
+				"enter root[0][0][0][0].B",
+				"enter root[0][0][0][0].C",
+				"leave root[0][0][0][0].A",
+				"leave root[0][0][0][0].B",
+				"leave root[0][0][0][0].C",
+				"leave root[0][0][0].A",
+				"leave root[0][0][0].B",
+				"leave root[0][0][0].C",
+				"leave root[0][0].A",
+				"leave root[0][0].B",
+				"leave root[0][0].C",
+				"leave root[0].A",
+				"leave root[0].B",
+				"leave root[0].C",
+				"leave root.A",
+				"leave root.B",
+				"leave root.C",
+			),
+		)
+	}
+
 	private fun makePrettyStacks(stacks: List<List<String>>) = "\n" + stacks.joinToString(",\n") { stack ->
 		"listOf(" + stack.joinToString(", ") { "\"$it\"" } + ")"
 	} + "\n"
@@ -3562,7 +3680,9 @@ private val breadthDocument = GDocument.parse(
 	""".trimMargin(),
 ).valueWithoutErrorsOrThrow()
 
-private val breadthSchema = GSchema.parse(
+// Deliberately parsed as a document rather than built into a `GSchema`: only the verbatim definitions are
+// traversed, and this SDL names types it never defines — which the `GSchema` factory rightly refuses.
+private val breadthSchemaDocument = GDocument.parse(
 	"""
 	|${'"'}""description${'"'}""
 	|enum Enum @foo { VALUE @foo }
@@ -3616,9 +3736,9 @@ private val breadthSchema = GSchema.parse(
 	""".trimMargin(),
 ).valueWithoutErrorsOrThrow()
 
-private fun acceptEveryNodeKind(visitor: Visitor<Unit, StackCollectingVisitor.Data>) {
+private fun acceptEveryNodeKind(visitor: Visitor<StackCollectingVisitor.Data>) {
 	breadthDocument.accept(visitor, data = StackCollectingVisitor.Data())
-	breadthSchema.document.accept(visitor, data = StackCollectingVisitor.Data())
+	breadthSchemaDocument.accept(visitor, data = StackCollectingVisitor.Data())
 	GListType(GBooleanType()).accept(visitor, data = StackCollectingVisitor.Data())
 	GNonNullType(GBooleanType()).accept(visitor, data = StackCollectingVisitor.Data())
 	GFloatType().accept(visitor, data = StackCollectingVisitor.Data())

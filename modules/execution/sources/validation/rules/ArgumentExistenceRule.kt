@@ -1,18 +1,18 @@
 package io.fluidsonic.graphql
 
-internal object ArgumentExistenceRule : ValidationRule.Singleton() {
+internal class ArgumentExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onArgument(argument: GArgument, data: ValidationContext, visit: Visit) {
-		val argumentDefinition = data.relatedArgumentDefinition
+	override fun onArgument(argument: GArgument, visit: GValidationVisit) {
+		val argumentDefinition = context.relatedArgumentDefinition
 		if (argumentDefinition !== null) {
 			return // Exists.
 		}
 
-		when (data.parentNode) {
+		when (context.parentNode) {
 			is GDirective -> {
-				val directiveDefinition = data.relatedDirectiveDefinition ?: return
+				val directiveDefinition = context.relatedDirectiveDefinition ?: return
 
-				data.reportError(
+				context.reportError(
 					message = "Unknown argument '${argument.name}' for directive '${directiveDefinition.name}'.",
 					nodes = listOf(argument.nameNode),
 				)
@@ -21,19 +21,19 @@ internal object ArgumentExistenceRule : ValidationRule.Singleton() {
 			}
 
 			is GFieldSelection -> {
-				val fieldDefinition = data.relatedFieldDefinition ?: return
-				val parentType = data.relatedParentType ?: return
+				val fieldDefinition = context.relatedFieldDefinition ?: return
+				val parentType = context.relatedParentType ?: return
 
-				data.reportError(
+				context.reportError(
 					message = "Unknown argument '${argument.name}' for field '${parentType.name}.${fieldDefinition.name}'.",
 					nodes = listOf(argument.nameNode),
 				)
 			}
 
 			is GObjectValue -> {
-				val parentType = data.relatedParentType as? GInputObjectType ?: return
+				val parentType = context.relatedParentType as? GInputObjectType ?: return
 
-				data.reportError(
+				context.reportError(
 					message = "Field '${argument.name}' is not defined by type '${parentType.name}'.",
 					nodes = listOf(argument.nameNode),
 				)

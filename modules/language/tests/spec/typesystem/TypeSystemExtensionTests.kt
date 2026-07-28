@@ -1,18 +1,21 @@
 package testing
 
 import io.fluidsonic.graphql.GCustomScalarType
+import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GEnumType
+import io.fluidsonic.graphql.GErrorException
 import io.fluidsonic.graphql.GInputObjectType
 import io.fluidsonic.graphql.GInterfaceType
 import io.fluidsonic.graphql.GSchema
 import io.fluidsonic.graphql.GUnionType
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 
-// GraphQL Spec §3.4.3, §3.6.3, §3.7.3, §3.8.3, §3.9.3, §3.10.3 — Type System Extensions
+// GraphQL Spec — Type System Extensions
+// https://spec.graphql.org/draft/#sec-Type-System-Extensions
 class TypeSystemExtensionTests {
 
 	@Test
@@ -277,9 +280,11 @@ class TypeSystemExtensionTests {
 		)
 	}
 
+	// An extension with nothing to extend is refused by the factory rather than dropped, matching graphql-js's
+	// `buildSchema`; see SchemaTypeExtensionTargetTests for the message of each kind.
 	@Test
-	fun testExtensionOfUndefinedTypeIsIgnored() {
-		val schema = GSchema.parse(
+	fun testExtensionOfUndefinedTypeIsRefused() {
+		val document = GDocument.parse(
 			"""
 			type Query { a: Int }
 			extend type Undefined { b: String }
@@ -291,31 +296,39 @@ class TypeSystemExtensionTests {
 			""".trimIndent(),
 		).valueOrThrow()
 
-		assertNull(
-			actual = schema.resolveType("Undefined"),
-			message = "Extending an undefined type must be silently ignored.",
-		)
-		assertNotNull(
-			actual = schema.queryType,
-			message = "A document that extends an undefined type must still build a schema.",
+		val exception = assertFailsWith<GErrorException> { GSchema(document) }
+
+		assertEquals(
+			actual = exception.errors.map { it.message },
+			expected = listOf(
+				"Cannot extend type \"Undefined\" because it is not defined.",
+				"Cannot extend type \"UndefinedEnum\" because it is not defined.",
+				"Cannot extend type \"UndefinedUnion\" because it is not defined.",
+				"Cannot extend type \"UndefinedInput\" because it is not defined.",
+				"Cannot extend type \"UndefinedInterface\" because it is not defined.",
+				"Cannot extend type \"UndefinedScalar\" because it is not defined.",
+			),
+			message = "Extending an undefined type must be refused, once per written extension.",
 		)
 	}
 
+	// A built-in scalar is not among the document's definitions, so extending one is reported as undefined —
+	// exactly the message upstream produces, and for the same reason.
 	@Test
-	fun testExtensionOfBuiltinScalarIsIgnored() {
-		val schema = GSchema.parse(
+	fun testExtensionOfBuiltinScalarIsRefused() {
+		val document = GDocument.parse(
 			"""
 			type Query { a: Int }
 			extend scalar Int @onScalar
 			""".trimIndent(),
 		).valueOrThrow()
-		val intType = schema.resolveType("Int")
-		assertNotNull(intType)
+
+		val exception = assertFailsWith<GErrorException> { GSchema(document) }
 
 		assertEquals(
-			actual = intType.directives.map { it.name },
-			expected = emptyList(),
-			message = "Extending a built-in scalar must be silently ignored.",
+			actual = exception.errors.map { it.message },
+			expected = listOf("Cannot extend type \"Int\" because it is not defined."),
+			message = "Extending a built-in scalar must be refused.",
 		)
 	}
 

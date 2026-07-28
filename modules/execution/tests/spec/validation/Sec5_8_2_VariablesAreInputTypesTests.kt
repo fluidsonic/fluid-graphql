@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.VariableDefinitionTypeValidityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.8.2 — Variables Are Input Types
+// GraphQL Spec — Variables Are Input Types
+// https://spec.graphql.org/draft/#sec-Variables-Are-Input-Types
 class Sec5_8_2_VariablesAreInputTypesTests {
 
 	@Test
 	fun testAcceptsIntVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: Int) { id }
@@ -23,7 +24,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testAcceptsStringVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: String) { id }
@@ -37,7 +38,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testAcceptsListVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: [Int]) { id }
@@ -51,7 +52,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testAcceptsInputObjectVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: MyInput) { id }
@@ -66,7 +67,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testRejectsObjectVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' cannot have output type 'MyObject'.
@@ -94,7 +95,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testRejectsInterfaceVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' cannot have output type 'MyInterface'.
@@ -122,7 +123,7 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 	@Test
 	fun testRejectsUnionVariableType() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' cannot have output type 'MyUnion'.

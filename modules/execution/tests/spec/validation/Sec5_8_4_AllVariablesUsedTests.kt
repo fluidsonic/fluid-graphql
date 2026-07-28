@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.AllVariablesUsedRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.8.4 — All Variables Used
+// GraphQL Spec — All Variables Used
+// https://spec.graphql.org/draft/#sec-All-Variables-Used
 class Sec5_8_4_AllVariablesUsedTests {
 
 	@Test
 	fun testAcceptsVariableUsed() {
 		assertValidationRule(
-			rule = AllVariablesUsedRule,
+			rule = ::AllVariablesUsedRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: String) { field(arg: ${'$'}x) }
@@ -23,7 +24,7 @@ class Sec5_8_4_AllVariablesUsedTests {
 	@Test
 	fun testRejectsVariableNotUsed() {
 		assertValidationRule(
-			rule = AllVariablesUsedRule,
+			rule = ::AllVariablesUsedRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' is defined but never used.
@@ -45,7 +46,7 @@ class Sec5_8_4_AllVariablesUsedTests {
 	@Test
 	fun testAcceptsVariableUsedInFragment() {
 		assertValidationRule(
-			rule = AllVariablesUsedRule,
+			rule = ::AllVariablesUsedRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: String) { ...frag }

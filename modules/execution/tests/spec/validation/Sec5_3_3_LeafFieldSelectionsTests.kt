@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.ScalarLeavesRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.3.3 — Leaf Field Selections
+// GraphQL Spec — Leaf Field Selections
+// https://spec.graphql.org/draft/#sec-Leaf-Field-Selections
 class Sec5_3_3_LeafFieldSelectionsTests {
 
 	@Test
 	fun testAcceptsScalarLeaf() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{ name }
@@ -23,7 +24,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testAcceptsEnumLeaf() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{ status }
@@ -38,7 +39,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testAcceptsObjectWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { name } }
@@ -53,7 +54,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testAcceptsInterfaceWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{ pet { name } }
@@ -69,7 +70,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testAcceptsUnionWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{ catOrDog { __typename } }
@@ -86,7 +87,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testRejectsScalarWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "name" must not have a selection since type "String" has no subfields.
@@ -108,7 +109,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testRejectsEnumWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "status" must not have a selection since type "Status" has no subfields.
@@ -131,7 +132,7 @@ class Sec5_3_3_LeafFieldSelectionsTests {
 	@Test
 	fun testRejectsObjectWithoutSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "dog" of type "Dog" must have a selection of subfields. Did you mean "dog { ... }"?

@@ -17,7 +17,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Gate A — a request error omits the "data" key entirely, a field error keeps it.
+// Gate A — a request error omits the "data" key entirely, an execution error keeps it.
 // https://spec.graphql.org/draft/#sec-Response
 // https://spec.graphql.org/draft/#sec-Errors
 class RequestErrorResponseShapeTests {
@@ -87,7 +87,7 @@ class RequestErrorResponseShapeTests {
 			schema = querySchema,
 			rootResolver = object : GRootResolver {
 
-				// Deliberately a plain field error — the executor must classify root resolution failures itself.
+				// Deliberately a plain execution error — the executor must classify root resolution failures itself.
 				override suspend fun GRootResolverContext.resolveRoot(): Any = GError(message = "cannot resolve the root").throwException()
 			},
 		)
@@ -133,7 +133,7 @@ class RequestErrorResponseShapeTests {
 		assertTrue(result.containsKey("errors"))
 	}
 
-	// --- The other direction: a field error keeps the "data" key, set to null.
+	// --- The other direction: an execution error keeps the "data" key, set to null.
 
 	@Test
 	fun testRootNonNullFieldError_keepsDataKeyAsNull() = runTest {

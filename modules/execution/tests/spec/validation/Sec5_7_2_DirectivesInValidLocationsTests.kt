@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.DirectiveLocationValidityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.7.2 — Directives In Valid Locations
+// GraphQL Spec — Directives Are in Valid Locations
+// https://spec.graphql.org/draft/#sec-Directives-Are-in-Valid-Locations
 class Sec5_7_2_DirectivesInValidLocationsTests {
 
 	@Test
 	fun testAcceptsSkipOnField() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field @skip(if: false) }
@@ -23,7 +24,7 @@ class Sec5_7_2_DirectivesInValidLocationsTests {
 	@Test
 	fun testAcceptsIncludeOnField() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field @include(if: true) }
@@ -37,7 +38,7 @@ class Sec5_7_2_DirectivesInValidLocationsTests {
 	@Test
 	fun testAcceptsSkipOnFragmentSpread() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ ...frag @skip(if: false) }
@@ -52,7 +53,7 @@ class Sec5_7_2_DirectivesInValidLocationsTests {
 	@Test
 	fun testAcceptsSkipOnInlineFragment() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ ... on Query @skip(if: false) { field } }
@@ -66,7 +67,7 @@ class Sec5_7_2_DirectivesInValidLocationsTests {
 	@Test
 	fun testRejectsFieldDirectiveOnOperation() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = listOf(
 				"""
 				Directive '@onField' is not valid on QUERY but only on FIELD.

@@ -3,7 +3,6 @@ package io.fluidsonic.graphql
 import kotlin.jvm.JvmName
 import kotlin.reflect.KClass
 
-// FIXME Add DSL for setting input & output coercers.
 /**
  * DSL extensions for the schema builder that add execution-specific configuration.
  *

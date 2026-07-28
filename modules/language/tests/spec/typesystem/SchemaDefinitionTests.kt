@@ -6,7 +6,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-// GraphQL Spec §3.3 — Schema
+// GraphQL Spec — Schema
+// https://spec.graphql.org/draft/#sec-Schema
 class SchemaDefinitionTests {
 
 	@Test

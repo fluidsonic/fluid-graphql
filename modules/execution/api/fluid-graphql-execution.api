@@ -6,6 +6,8 @@ public final class io/fluidsonic/graphql/FieldDefinitionResolverExtensionKeyKt {
 
 public final class io/fluidsonic/graphql/GDocument_executionKt {
 	public static final fun validate (Lio/fluidsonic/graphql/GDocument;Lio/fluidsonic/graphql/GSchema;)Ljava/util/List;
+	public static final fun validate (Lio/fluidsonic/graphql/GDocument;Lio/fluidsonic/graphql/GSchema;Ljava/util/List;)Ljava/util/List;
+	public static final fun validate (Lio/fluidsonic/graphql/GDocument;Lio/fluidsonic/graphql/GSchema;Ljava/util/List;I)Ljava/util/List;
 }
 
 public final class io/fluidsonic/graphql/GDslForExecution {
@@ -223,6 +225,128 @@ public abstract interface class io/fluidsonic/graphql/GRootResolverContext : io/
 
 public final class io/fluidsonic/graphql/GSchema_executionKt {
 	public static final fun fieldDefinition (Lio/fluidsonic/graphql/GSchema;Ljava/lang/String;Lio/fluidsonic/graphql/GNamedType;)Lio/fluidsonic/graphql/GFieldDefinition;
+}
+
+public final class io/fluidsonic/graphql/GValidationContext {
+	public final fun getDocument ()Lio/fluidsonic/graphql/GDocument;
+	public final fun getParentNode ()Lio/fluidsonic/graphql/GNode;
+	public final fun getRelatedArgumentDefinition ()Lio/fluidsonic/graphql/GArgumentDefinition;
+	public final fun getRelatedDirectiveDefinition ()Lio/fluidsonic/graphql/GDirectiveDefinition;
+	public final fun getRelatedFieldDefinition ()Lio/fluidsonic/graphql/GFieldDefinition;
+	public final fun getRelatedFieldSelection ()Lio/fluidsonic/graphql/GFieldSelection;
+	public final fun getRelatedFragmentDefinition ()Lio/fluidsonic/graphql/GFragmentDefinition;
+	public final fun getRelatedParentType ()Lio/fluidsonic/graphql/GType;
+	public final fun getRelatedType ()Lio/fluidsonic/graphql/GType;
+	public final fun getSchema ()Lio/fluidsonic/graphql/GSchema;
+	public final fun reportError (Lio/fluidsonic/graphql/GError;)V
+	public final fun reportError (Ljava/lang/String;Ljava/util/List;)V
+	public static synthetic fun reportError$default (Lio/fluidsonic/graphql/GValidationContext;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)V
+}
+
+public abstract interface class io/fluidsonic/graphql/GValidationRule {
+	public static final field Companion Lio/fluidsonic/graphql/GValidationRule$Companion;
+	public abstract fun createVisitor (Lio/fluidsonic/graphql/GValidationContext;)Lio/fluidsonic/graphql/GValidationVisitor;
+}
+
+public final class io/fluidsonic/graphql/GValidationRule$Companion {
+	public final fun getAllVariableUsesDefined ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getAllVariablesUsed ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getAnonymousOperationExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getArgumentExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getArgumentRequirement ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getArgumentUniqueness ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getDirectiveExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getDirectiveExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getDirectiveLocationValidity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getDocumentExecutability ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFieldSelectionExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentCycleDetection ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentDefinitionNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentDefinitionUsage ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentSelectionExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentSelectionPossibility ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentTypeConditionExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getFragmentTypeConditionValidity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getMaxIntrospectionDepth ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getNoSchemaIntrospection ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getObjectFieldExistence ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getObjectFieldNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getObjectFieldRequirement ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getOperationDefinitionNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getScalarLeaves ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getSelectionUnambiguity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getSpecified ()Ljava/util/List;
+	public final fun getSubscriptionRootFieldExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getValueValidity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getVariableDefinitionNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getVariableDefinitionTypeValidity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getVariablesInAllowedPosition ()Lio/fluidsonic/graphql/GValidationRule;
+}
+
+public abstract interface class io/fluidsonic/graphql/GValidationVisit {
+	public abstract fun afterChildren (Lkotlin/jvm/functions/Function0;)V
+	public abstract fun skipChildren ()V
+}
+
+public abstract class io/fluidsonic/graphql/GValidationVisitor {
+	public fun <init> ()V
+	protected fun onAbstractType (Lio/fluidsonic/graphql/GAbstractType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onAny (Lio/fluidsonic/graphql/GNode;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onArgument (Lio/fluidsonic/graphql/GArgument;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onArgumentDefinition (Lio/fluidsonic/graphql/GArgumentDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onBooleanValue (Lio/fluidsonic/graphql/GBooleanValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onCompositeType (Lio/fluidsonic/graphql/GCompositeType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onDefinition (Lio/fluidsonic/graphql/GDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onDirective (Lio/fluidsonic/graphql/GDirective;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onDirectiveDefinition (Lio/fluidsonic/graphql/GDirectiveDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onDocument (Lio/fluidsonic/graphql/GDocument;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onEnumType (Lio/fluidsonic/graphql/GEnumType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onEnumTypeExtension (Lio/fluidsonic/graphql/GEnumTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onEnumValue (Lio/fluidsonic/graphql/GEnumValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onEnumValueDefinition (Lio/fluidsonic/graphql/GEnumValueDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onExecutableDefinition (Lio/fluidsonic/graphql/GExecutableDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onFieldDefinition (Lio/fluidsonic/graphql/GFieldDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onFieldSelection (Lio/fluidsonic/graphql/GFieldSelection;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onFloatValue (Lio/fluidsonic/graphql/GFloatValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onFragmentDefinition (Lio/fluidsonic/graphql/GFragmentDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onFragmentSelection (Lio/fluidsonic/graphql/GFragmentSelection;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onInlineFragmentSelection (Lio/fluidsonic/graphql/GInlineFragmentSelection;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onInputObjectType (Lio/fluidsonic/graphql/GInputObjectType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onInputObjectTypeExtension (Lio/fluidsonic/graphql/GInputObjectTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onIntValue (Lio/fluidsonic/graphql/GIntValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onInterfaceType (Lio/fluidsonic/graphql/GInterfaceType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onInterfaceTypeExtension (Lio/fluidsonic/graphql/GInterfaceTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onLeafType (Lio/fluidsonic/graphql/GLeafType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onListTypeRef (Lio/fluidsonic/graphql/GListTypeRef;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onListValue (Lio/fluidsonic/graphql/GListValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onName (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onNamedType (Lio/fluidsonic/graphql/GNamedType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onNamedTypeRef (Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onNonNullTypeRef (Lio/fluidsonic/graphql/GNonNullTypeRef;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onNullValue (Lio/fluidsonic/graphql/GNullValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onObjectType (Lio/fluidsonic/graphql/GObjectType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onObjectTypeExtension (Lio/fluidsonic/graphql/GObjectTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onObjectValue (Lio/fluidsonic/graphql/GObjectValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onOperationDefinition (Lio/fluidsonic/graphql/GOperationDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onOperationTypeDefinition (Lio/fluidsonic/graphql/GOperationTypeDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onScalarType (Lio/fluidsonic/graphql/GScalarType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onScalarTypeExtension (Lio/fluidsonic/graphql/GScalarTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onSchemaDefinition (Lio/fluidsonic/graphql/GSchemaDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onSchemaExtensionDefinition (Lio/fluidsonic/graphql/GSchemaExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onSelection (Lio/fluidsonic/graphql/GSelection;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onSelectionSet (Lio/fluidsonic/graphql/GSelectionSet;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onStringValue (Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onSyntheticNode (Lio/fluidsonic/graphql/GNode;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onType (Lio/fluidsonic/graphql/GType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onTypeExtension (Lio/fluidsonic/graphql/GTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onTypeRef (Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onTypeSystemDefinition (Lio/fluidsonic/graphql/GTypeSystemDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onTypeSystemExtension (Lio/fluidsonic/graphql/GTypeSystemExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onUnionType (Lio/fluidsonic/graphql/GUnionType;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onUnionTypeExtension (Lio/fluidsonic/graphql/GUnionTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onValue (Lio/fluidsonic/graphql/GValue;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onVariableDefinition (Lio/fluidsonic/graphql/GVariableDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onVariableRef (Lio/fluidsonic/graphql/GVariableRef;Lio/fluidsonic/graphql/GValidationVisit;)V
 }
 
 public final class io/fluidsonic/graphql/InputObjectInputLiteralCoercerExtensionKeyKt {

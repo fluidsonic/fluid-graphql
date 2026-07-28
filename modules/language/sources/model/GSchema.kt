@@ -1,7 +1,5 @@
 package io.fluidsonic.graphql
 
-import kotlin.coroutines.cancellation.CancellationException
-
 /**
  * A resolved GraphQL schema, containing all type definitions, directive definitions,
  * and root operation types derived from a [GDocument].
@@ -15,7 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * @see GSchema.parse
  */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Schema-Introspection
+// https://spec.graphql.org/draft/#sec-Schema-Introspection
 public class GSchema internal constructor(
 	public val directiveDefinitions: List<GDirectiveDefinition>,
 	public val document: GDocument,
@@ -57,6 +55,9 @@ public class GSchema internal constructor(
 	 *
 	 * Read from the document rather than stored, because a schema definition is optional: a document that
 	 * relies on the conventional root type names has no node to carry a description.
+	 *
+	 * The *first* schema definition is read, which is the only one a document the [GSchema] factory accepts can carry
+	 * — a second one is refused — and is the very definition the factory reads the root operation types from.
 	 */
 	public val description: String? = mergeSchemaExtensions(
 		schemaDefinition = document.definitions.filterIsInstance<GSchemaDefinition>().firstOrNull(),
@@ -65,8 +66,23 @@ public class GSchema internal constructor(
 
 	private val typesByName: Map<String, GNamedType> = this.types.associateByTo(hashMapOf()) { it.name }
 
+	/**
+	 * The root type for `query` operations, or `null` if none is declared or the declared one is not an object type
+	 * defined by this schema. Both cases are invalid — a schema must have a query root — and a [GSchema] can hold
+	 * them because it is built before it is validated.
+	 */
 	public val queryType: GObjectType? = queryType?.let { typesByName[it.name] as? GObjectType }
+
+	/**
+	 * The root type for `mutation` operations, or `null` if none is declared — which is legal — or the declared one is
+	 * not an object type defined by this schema, which is not.
+	 */
 	public val mutationType: GObjectType? = mutationType?.let { typesByName[it.name] as? GObjectType }
+
+	/**
+	 * The root type for `subscription` operations, or `null` if none is declared — which is legal — or the declared
+	 * one is not an object type defined by this schema, which is not.
+	 */
 	public val subscriptionType: GObjectType? = subscriptionType?.let { typesByName[it.name] as? GObjectType }
 
 	/**
@@ -151,7 +167,7 @@ public class GSchema internal constructor(
 	 * literals that execution then rejects.
 	 */
 	public fun validateValue(value: GValue, type: GType): List<GError> =
-		validateValue(value = value, typeRef = null, type = type, scalarLiteralCoercionOverride = noScalarLiteralCoercionOverride).orEmpty()
+		collectValueErrors(value = value, typeRef = null, type = type, scalarLiteralCoercionOverride = noScalarLiteralCoercionOverride).orEmpty()
 
 	/**
 	 * Validates that [value] is a legal GraphQL value for the type identified by [typeRef].
@@ -161,7 +177,7 @@ public class GSchema internal constructor(
 	 * literals that execution then rejects.
 	 */
 	public fun validateValue(value: GValue, typeRef: GTypeRef): List<GError> =
-		validateValue(value = value, typeRef = typeRef, type = null, scalarLiteralCoercionOverride = noScalarLiteralCoercionOverride).orEmpty()
+		collectValueErrors(value = value, typeRef = typeRef, type = null, scalarLiteralCoercionOverride = noScalarLiteralCoercionOverride).orEmpty()
 
 	/**
 	 * Validates that [value] is a legal GraphQL value for [type], or for the type [typeRef] identifies when
@@ -180,260 +196,7 @@ public class GSchema internal constructor(
 		type: GType?,
 		typeRef: GTypeRef?,
 		scalarLiteralCoercionOverride: (type: GScalarType) -> ((value: GValue) -> Any?)?,
-	): List<GError> = validateValue(value = value, typeRef = typeRef, type = type, scalarLiteralCoercionOverride = scalarLiteralCoercionOverride).orEmpty()
-
-	// FIXME not here
-	@Suppress("NAME_SHADOWING")
-	private fun validateValue(
-		value: GValue,
-		typeRef: GTypeRef?,
-		type: GType?,
-		scalarLiteralCoercionOverride: (type: GScalarType) -> ((value: GValue) -> Any?)?,
-		fullyWrappedTypeRef: GTypeRef? = typeRef,
-		errors: MutableList<GError>? = null,
-	): List<GError>? {
-		val type = type
-			?: typeRef?.let { resolveType(it) } // FIXME resolve in execution context
-			?: return null // We don't check types - only values.
-
-		var errors = errors
-
-		// no inline: https://youtrack.jetbrains.com/issue/KT-31371
-		/* inline */
-		fun addError(error: GError) {
-			(errors ?: mutableListOf<GError>().also { errors = it }).add(error)
-		}
-
-		fun reportError(message: String? = null, nodeInsteadOfTypeRef: GNode? = null) {
-			val message = message ?: run {
-				val valueText = when (value) {
-					is GListValue -> "a list value"
-					is GObjectValue -> "an input object value"
-					else -> "value '$value'"
-				}
-
-				"Type '${fullyWrappedTypeRef?.underlyingName ?: type.name}' does not allow $valueText."
-			}
-
-			addError(
-				GError(
-					message = message,
-					nodes = listOfNotNull(value, nodeInsteadOfTypeRef ?: fullyWrappedTypeRef),
-				),
-			)
-		}
-
-		// The generic catch is deliberate: a scalar coercion is arbitrary code, and letting a non-GraphQL
-		// throwable escape would break the contract of *returning* the problems found. The executor does the
-		// opposite and hands such a throwable to `GExceptionHandler`, which has no counterpart here.
-		// no inline: https://youtrack.jetbrains.com/issue/KT-31371
-		/* inline */
-		@Suppress("TooGenericExceptionCaught")
-		fun reportRejectedScalarLiteral(scalarType: GScalarType) {
-			val coerce = scalarLiteralCoercionOverride(scalarType)
-				?: scalarType.coerceInputLiteral
-				// `GNullValue` is answered before a literal reaches here, so `unwrap` cannot yield null.
-				?: { literal -> scalarType.coerceInputValue(checkNotNull(literal.unwrap()) { "A null literal must not reach scalar coercion." }) }
-
-			try {
-				coerce(value)
-			} catch (exception: GErrorException) {
-				// The error is kept whole — its extensions carry the machine-readable half of what a coercion
-				// reports, and rebuilding it from the message alone would discard exactly that while keeping
-				// the prose. Only the location is added, because that is the one thing a coercion cannot know:
-				// it sees a value, never where in the document the value was written. A coercion that did set
-				// its own nodes is left alone.
-				for (error in exception.errors) {
-					addError(
-						when {
-							error.nodes.isEmpty() -> error.copy(nodes = listOfNotNull(value, fullyWrappedTypeRef))
-							else -> error
-						},
-					)
-				}
-			} catch (exception: CancellationException) {
-				// Cancellation is not a coercion failure: swallowing it would keep a cancelled caller working.
-				throw exception
-			} catch (exception: Throwable) {
-				// `message` is null for exceptions carrying none, e.g. a bare `NullPointerException`, where the
-				// class name is the only thing left worth reporting.
-				val described = exception.message ?: exception::class.simpleName ?: "unknown error"
-
-				reportError(message = "Expected value of type \"${scalarType.name}\", but encountered error \"$described\"; found: $value.")
-			}
-		}
-
-		// We don't support variables here yet.
-		if (value is GVariableRef) {
-			return null
-		}
-
-		if (type is GNonNullType && value is GNullValue) {
-			reportError()
-
-			return errors
-		}
-
-		val isValidValue = when (val namedType = type.nullableType) {
-			is GEnumType ->
-				when (value) {
-					is GEnumValue ->
-						namedType.value(value.name) !== null
-
-					is GNullValue ->
-						true
-
-					is GBooleanValue,
-					is GFloatValue,
-					is GIntValue,
-					is GListValue,
-					is GObjectValue,
-					is GStringValue,
-					is GVariableRef,
-					-> false
-				}
-
-			is GInputObjectType ->
-				when (value) {
-					is GObjectValue -> {
-						// Only syntactic fields can be counted here. The runtime value of a variable is unknown at
-						// validation time and is therefore checked again during coercion.
-						// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
-						if (namedType.directive(GLanguage.defaultOneOfDirective.name) !== null) {
-							val field = value.arguments.distinctBy { it.name }.singleOrNull()
-							if (field === null || field.value is GNullValue) {
-								reportError(message = oneOfViolationMessage(typeName = namedType.name))
-							}
-						}
-
-						for (argumentDefinition in namedType.argumentDefinitions) {
-							if (argumentDefinition.isRequired()) {
-								if (value.argument(argumentDefinition.name) === null) {
-									reportError(
-										message = "Required field '${argumentDefinition.name}' of type '${namedType.name}' is missing.",
-										nodeInsteadOfTypeRef = argumentDefinition.nameNode,
-									)
-								}
-							}
-						}
-
-						for (field in value.arguments) {
-							val argumentDefinition = namedType.argumentDefinition(field.name)
-							if (argumentDefinition !== null) {
-								validateValue(
-									value = field.value,
-									typeRef = argumentDefinition.type,
-									type = null,
-									scalarLiteralCoercionOverride = scalarLiteralCoercionOverride,
-									errors = errors ?: mutableListOf<GError>().also { errors = it },
-								)
-							} else {
-								reportError()
-							}
-						}
-
-						true
-					}
-
-					is GNullValue ->
-						true
-
-					is GBooleanValue,
-					is GEnumValue,
-					is GFloatValue,
-					is GIntValue,
-					is GListValue,
-					is GStringValue,
-					is GVariableRef,
-					-> false
-				}
-
-			is GListType ->
-				when (value) {
-					is GListValue -> {
-						for (element in value.elements) {
-							validateValue(
-								value = element,
-								typeRef = (typeRef?.nullableRef as GListTypeRef?)?.elementType,
-								type = namedType.elementType,
-								scalarLiteralCoercionOverride = scalarLiteralCoercionOverride,
-								fullyWrappedTypeRef = fullyWrappedTypeRef,
-								errors = errors ?: mutableListOf<GError>().also { errors = it },
-							)
-						}
-
-						true
-					}
-
-					is GBooleanValue,
-					is GEnumValue,
-					is GFloatValue,
-					is GIntValue,
-					is GObjectValue,
-					is GStringValue,
-					-> {
-						validateValue(
-							value = value,
-							typeRef = (typeRef?.nullableRef as GListTypeRef?)?.elementType,
-							type = namedType.elementType,
-							scalarLiteralCoercionOverride = scalarLiteralCoercionOverride,
-							fullyWrappedTypeRef = fullyWrappedTypeRef,
-							errors = errors ?: mutableListOf<GError>().also { errors = it },
-						)
-
-						true
-					}
-
-					is GNullValue ->
-						true
-
-					is GVariableRef ->
-						false
-				}
-
-			is GNonNullType ->
-				error("Impossible.")
-
-			// Every literal kind is listed rather than defaulted: a new one must be decided on here instead
-			// of silently reaching the coercion, and no scalar can end up in an accept-everything arm that
-			// was written for custom scalars.
-			is GScalarType ->
-				when (value) {
-					is GNullValue ->
-						true
-
-					is GVariableRef ->
-						false
-
-					is GBooleanValue,
-					is GEnumValue,
-					is GFloatValue,
-					is GIntValue,
-					is GListValue,
-					is GObjectValue,
-					is GStringValue,
-					-> {
-						// A rejection is reported with the scalar's own wording, leaving nothing for the
-						// generic message below to add.
-						reportRejectedScalarLiteral(namedType)
-
-						true
-					}
-				}
-
-			is GInterfaceType,
-			is GObjectType,
-			is GUnionType,
-			->
-				true // We don't check types - only values.
-		}
-
-		if (!isValidValue) {
-			reportError()
-		}
-
-		return errors
-	}
+	): List<GError> = collectValueErrors(value = value, typeRef = typeRef, type = type, scalarLiteralCoercionOverride = scalarLiteralCoercionOverride).orEmpty()
 
 	public companion object {
 
@@ -445,8 +208,7 @@ public class GSchema internal constructor(
 		 * throws, exactly as the [GSchema] factory does. A schema that merely violates a specification rule
 		 * is returned successfully — call [validate] or [assertValid] on it.
 		 *
-		 * @throws GErrorException if the parsed document defines two types of the same name, or a type whose
-		 *   name is reserved.
+		 * @throws GErrorException for every structural problem the [GSchema] factory refuses, listed there.
 		 */
 		public fun parse(source: GDocumentSource.Parsable): GResult<GSchema> = GDocument.parse(source).mapValue(::GSchema)
 
@@ -456,8 +218,7 @@ public class GSchema internal constructor(
 		 * Behaves exactly like the [parse] overload taking a [GDocumentSource.Parsable], including its
 		 * throwing behaviour.
 		 *
-		 * @throws GErrorException if the parsed document defines two types of the same name, or a type whose
-		 *   name is reserved.
+		 * @throws GErrorException for every structural problem the [GSchema] factory refuses, listed there.
 		 */
 		public fun parse(content: String, name: String = "<document>"): GResult<GSchema> = parse(GDocumentSource.of(content = content, name = name))
 	}
@@ -471,42 +232,6 @@ private val noScalarLiteralCoercionOverride: (type: GScalarType) -> ((value: GVa
 private val introspectionTypeNames = GIntrospection.typeNames.toSet()
 
 /**
- * Verifies that no type of [types] carries a name the specification reserves and that no name is defined
- * twice.
- *
- * Reserved are the five built-in scalar names and every name beginning with `__`, which covers the eight
- * introspection type names. Directive names are *not* subject to this rule: a user-declared `@deprecated`
- * legitimately replaces the built-in one.
- *
- * @throws GErrorException describing the first violation found.
- */
-// https://spec.graphql.org/draft/#sec-Schema
-private fun validateTypeNames(types: List<GNamedType>) {
-	val definedNames = hashSetOf<String>()
-
-	for (type in types) {
-		val message = when {
-			// Deliberately stricter than graphql-js, which reports this from `validateSchema()` instead of
-			// refusing to build the schema.
-			GLanguage.isValidIntrospectionName(type.name) ->
-				"Name \"${type.name}\" must not begin with \"__\", which is reserved by GraphQL introspection."
-
-			// Deliberately stricter than graphql-js, which discards an SDL redefinition silently and throws
-			// programmatically only for the built-ins its introspection types happen to make reachable.
-			type.name in builtinScalarTypeNames ->
-				"Cannot redefine built-in scalar type \"${type.name}\"."
-
-			!definedNames.add(type.name) ->
-				"There can be only one type named \"${type.name}\"."
-
-			else -> continue
-		}
-
-		GError(message = message, nodes = listOf(type.nameNode)).throwException()
-	}
-}
-
-/**
  * Collects the names of all types [types] and [directiveDefinitions] refer to.
  *
  * A name is referred to when it is the underlying named type of a type reference written anywhere in those
@@ -516,6 +241,9 @@ private fun validateTypeNames(types: List<GNamedType>) {
 private fun referencedTypeNames(types: List<GNamedType>, directiveDefinitions: List<GDirectiveDefinition>): Set<String> {
 	val names = hashSetOf<String>()
 
+	// Deliberately recursive, unlike the AST traversals: it walks type and directive definitions only, whose nesting is
+	// bounded by how deeply a type reference can wrap (`[[[Int]]]`) and therefore by the recursive-descent parser that
+	// produced them. It is not a visitor, and graphql-js's `collectReferencedTypes` recurses over the type graph too.
 	fun collect(node: GNode) {
 		if (node is GTypeRef) {
 			names += node.underlyingName
@@ -538,81 +266,15 @@ private fun referencedTypeNames(types: List<GNamedType>, directiveDefinitions: L
  * adds the standard built-in directives if they are not already defined in the document.
  *
  * Type system extensions (`extend type Foo { … }`, `extend schema { … }`, …) are merged into the
- * definitions they extend; see [mergeTypeExtensions]. An extension of a definition the document does
- * not contain is silently ignored. An operation type declared by a schema extension overrides the one
- * declared by the `schema { … }` definition, or the conventional root type name when there is none.
+ * definitions they extend; see [mergeTypeExtensions]. An operation type declared by a schema extension
+ * overrides the one declared by the `schema { … }` definition, or the conventional root type name when
+ * there is none.
  *
- * @throws GErrorException if the document defines two types of the same name, or a type whose name is
- *   reserved: one of the built-in scalars (`Boolean`, `Float`, `ID`, `Int`, `String`) or any name that
- *   begins with `__`.
+ * @throws GErrorException if the document defines two types of the same name; defines a type whose name is
+ *   reserved — one of the built-in scalars (`Boolean`, `Float`, `ID`, `Int`, `String`) or any name that begins
+ *   with `__`; defines two directives of the same name; carries more than one `schema { … }` definition; writes a
+ *   type reference naming no definition; or extends a type nothing defines, or one of a different kind than the
+ *   extension's. Every such problem of the document is carried by the one exception, in document order.
  */
 // https://spec.graphql.org/draft/#sec-Schema
 public fun GSchema(document: GDocument): GSchema = GSchema(document = document, allowsReservedTypeNames = false)
-
-/**
- * Builds a [GSchema] from an already-parsed [GDocument], optionally permitting reserved type names.
- *
- * Behaves exactly like the [GSchema] factory taking only a document, except that [allowsReservedTypeNames]
- * turns off the check for reserved and duplicate type names.
- *
- * This exists to reach the deduplication [GSchema.types] performs, which no document the public factory
- * accepts can trigger: a definition that shadows a built-in scalar or an introspection type is dropped in
- * favour of the library's own type.
- *
- * @param allowsReservedTypeNames Whether to accept type names the specification reserves.
- * @throws GErrorException if the document defines a reserved or duplicate type name and
- *   [allowsReservedTypeNames] is `false`.
- */
-internal fun GSchema(document: GDocument, allowsReservedTypeNames: Boolean): GSchema {
-	val typeSystemDefinitions = document.definitions.filterIsInstance<GTypeSystemDefinition>()
-	val typeSystemExtensions = document.definitions.filterIsInstance<GTypeSystemExtension>()
-
-	val directiveDefinitions = typeSystemDefinitions.filterIsInstance<GDirectiveDefinition>().toMutableList()
-
-	// Specified directives are added only when the document does not declare one of the same name.
-	// https://spec.graphql.org/draft/#sec-Type-System.Directives.Built-in-Directives
-	val defaultDirectiveDefinitions = listOf(
-		GLanguage.defaultDeprecatedDirective,
-		GLanguage.defaultIncludeDirective,
-		GLanguage.defaultOneOfDirective,
-		GLanguage.defaultSkipDirective,
-		GLanguage.defaultSpecifiedByDirective,
-	)
-
-	for (defaultDirectiveDefinition in defaultDirectiveDefinitions) {
-		if (directiveDefinitions.none { it.name == defaultDirectiveDefinition.name }) {
-			directiveDefinitions += defaultDirectiveDefinition
-		}
-	}
-
-	val schemaDefinition = typeSystemDefinitions.filterIsInstance<GSchemaDefinition>()
-		.singleOrNull() // FIXME
-	val schemaExtensions = typeSystemExtensions.filterIsInstance<GSchemaExtension>()
-
-	// Extensions must be merged here rather than in the constructor: the constructor derives interface and
-	// union membership from the types it receives, which would go out of sync with the merged ones.
-	val typeDefinitions = mergeTypeExtensions(
-		typeDefinitions = typeSystemDefinitions.filterIsInstance<GNamedType>(),
-		typeExtensions = typeSystemExtensions.filterIsInstance<GTypeExtension>(),
-	)
-
-	if (!allowsReservedTypeNames) {
-		validateTypeNames(typeDefinitions)
-	}
-
-	fun rootTypeRef(operationType: GOperationType, conventionalTypeName: String): GNamedTypeRef? =
-		schemaExtensions.asReversed().firstNotNullOfOrNull { it.operationTypeDefinition(operationType) }?.type
-			?: when (schemaDefinition) {
-				null -> GTypeRef(conventionalTypeName)
-				else -> schemaDefinition.operationTypeDefinition(operationType)?.type
-			}
-
-	return GSchema(
-		directiveDefinitions = directiveDefinitions,
-		document = document,
-		mutationType = rootTypeRef(operationType = GOperationType.mutation, conventionalTypeName = GLanguage.defaultMutationTypeName),
-		queryType = rootTypeRef(operationType = GOperationType.query, conventionalTypeName = GLanguage.defaultQueryTypeName),
-		subscriptionType = rootTypeRef(operationType = GOperationType.subscription, conventionalTypeName = GLanguage.defaultSubscriptionTypeName),
-		types = typeDefinitions,
-	)
-}

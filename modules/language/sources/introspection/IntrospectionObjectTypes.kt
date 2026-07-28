@@ -16,10 +16,12 @@ private val typeKindRef = GTypeRef("__TypeKind")
 private fun listOfNonNull(elementType: GTypeRef): GListTypeRef = GListTypeRef(elementType.nonNullableRef)
 
 /**
- * The `includeDeprecated: Boolean! = false` argument shared by `__Schema.directives` and by `__Type`'s
- * `fields`, `enumValues` and `inputFields`.
+ * The `includeDeprecated: Boolean! = false` argument shared by `__Schema.directives`, by `__Type`'s `fields`,
+ * `enumValues` and `inputFields`, and by `__Field.args` and `__Directive.args`.
  *
- * Non-null with a default, as the specification declares it — a client may omit it but must not pass null.
+ * Non-null with a default, as the specification declares it — a client may omit it but must not pass null. Every one of
+ * the six is where graphql-js 17 declares it; `getIntrospectionQuery({ inputValueDeprecation: true })` — what codegen
+ * tooling sends — asks for it on the two `args` fields, so leaving either out makes that document fail validation.
  */
 private fun includeDeprecatedArgument(): GFieldArgumentDefinition = GFieldArgumentDefinition(
 	name = "includeDeprecated",
@@ -111,7 +113,11 @@ internal fun fieldType(): GObjectType = GObjectType(
 	fieldDefinitions = listOf(
 		GFieldDefinition(name = "name", type = GStringTypeRef.nonNullableRef),
 		GFieldDefinition(name = "description", type = GStringTypeRef),
-		GFieldDefinition(name = "args", type = listOfNonNull(inputValueRef).nonNullableRef),
+		GFieldDefinition(
+			name = "args",
+			type = listOfNonNull(inputValueRef).nonNullableRef,
+			argumentDefinitions = listOf(includeDeprecatedArgument()),
+		),
 		GFieldDefinition(name = "type", type = typeRef.nonNullableRef),
 		GFieldDefinition(name = "isDeprecated", type = GBooleanTypeRef.nonNullableRef),
 		GFieldDefinition(name = "deprecationReason", type = GStringTypeRef),
@@ -161,6 +167,10 @@ internal fun directiveType(): GObjectType = GObjectType(
 		GFieldDefinition(name = "description", type = GStringTypeRef),
 		GFieldDefinition(name = "isRepeatable", type = GBooleanTypeRef.nonNullableRef),
 		GFieldDefinition(name = "locations", type = listOfNonNull(directiveLocationRef).nonNullableRef),
-		GFieldDefinition(name = "args", type = listOfNonNull(inputValueRef).nonNullableRef),
+		GFieldDefinition(
+			name = "args",
+			type = listOfNonNull(inputValueRef).nonNullableRef,
+			argumentDefinitions = listOf(includeDeprecatedArgument()),
+		),
 	),
 )

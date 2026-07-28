@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.DirectiveExistenceRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.7.1 — Directives Are Defined
+// GraphQL Spec — Directives Are Defined
+// https://spec.graphql.org/draft/#sec-Directives-Are-Defined
 class Sec5_7_1_DirectivesAreDefinedTests {
 
 	@Test
 	fun testAcceptsKnownDirective() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field @skip(if: false) }
@@ -23,7 +24,7 @@ class Sec5_7_1_DirectivesAreDefinedTests {
 	@Test
 	fun testRejectsUnknownDirective() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = listOf(
 				"""
 				Unknown directive '@unknown'.
@@ -45,7 +46,7 @@ class Sec5_7_1_DirectivesAreDefinedTests {
 	@Test
 	fun testAcceptsCustomDefinedDirective() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field @myDirective }
@@ -60,7 +61,7 @@ class Sec5_7_1_DirectivesAreDefinedTests {
 	@Test
 	fun testAcceptsIncludeDirective() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ field @include(if: true) }
@@ -74,7 +75,7 @@ class Sec5_7_1_DirectivesAreDefinedTests {
 	@Test
 	fun testRejectsMultipleUnknownDirectives() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = listOf(
 				"""
 					Unknown directive '@unknown1'.

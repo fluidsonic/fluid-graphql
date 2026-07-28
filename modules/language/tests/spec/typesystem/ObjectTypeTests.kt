@@ -10,7 +10,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.6 — Objects
+// GraphQL Spec — Objects
+// https://spec.graphql.org/draft/#sec-Objects
 class ObjectTypeTests {
 
 	@Test

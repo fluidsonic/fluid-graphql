@@ -1,12 +1,12 @@
 package io.fluidsonic.graphql
 
-internal object DirectiveLocationValidityRule : ValidationRule.Singleton() {
+internal class DirectiveLocationValidityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onDirective(directive: GDirective, data: ValidationContext, visit: Visit) {
-		val location = data.parentNode?.let { GDirectiveLocation.forNode(it) }
+	override fun onDirective(directive: GDirective, visit: GValidationVisit) {
+		val location = context.parentNode?.let { GDirectiveLocation.forNode(it) }
 			?: return // Unknown location.
 
-		val definition = data.relatedDirectiveDefinition
+		val definition = context.relatedDirectiveDefinition
 		if (definition === null) {
 			return // Unknown directive.
 		}
@@ -23,7 +23,7 @@ internal object DirectiveLocationValidityRule : ValidationRule.Singleton() {
 			.sortedBy { it.name }
 			.joinToString(separator = ", ", lastSeparator = " or ")
 
-		data.reportError(
+		context.reportError(
 			message = "Directive '@${directive.name}' is not valid on $location but only on $allowedLocationsText.",
 			nodes = listOf(directive.nameNode, definition.locationNodes.first()),
 		)

@@ -9,6 +9,25 @@ internal class DefaultFieldResolverContext(
 	override val path: GPath,
 ) : GFieldResolverContext {
 
+	/**
+	 * The origin to report for an exception thrown by this field's resolver while the response is at [path].
+	 *
+	 * [path] is usually this context's own, but a value the resolver produced lazily — a `Sequence` body, a
+	 * hand-written `iterator()` — can fail while a list element further down is being completed.
+	 */
+	fun exceptionOriginAt(path: GPath): GExceptionOrigin = GExceptionOrigin.FieldResolver(
+		// The executor-level resolver runs first, so whenever it is set it is the one that produced the value.
+		// Unreachable with both absent: `next()` fails loudly for a field without a resolver, so no value that
+		// could fail later on is ever produced.
+		resolver = execution.fieldResolver
+			?: resolverForField()
+			?: error("No resolver is set for field '${parentType.name}.${fieldDefinition.name}'."),
+		context = when (path) {
+			this.path -> this
+			else -> AtPath(path)
+		},
+	)
+
 	@Suppress("UNCHECKED_CAST")
 	override suspend fun next(): Any? = when (val resolver = resolverForField() as GFieldResolver<Any>?) {
 		// A field without a resolver is a wiring bug in the application, not something a client can
@@ -28,6 +47,9 @@ internal class DefaultFieldResolverContext(
 	 */
 	private fun resolverForField(): GFieldResolver<*>? = fieldDefinition.resolver
 		?: IntrospectionResolvers.resolverFor(typeName = parentType.name, fieldName = fieldDefinition.name)
+
+	/** This context as seen from a deeper response position — a list element of the field's own value. */
+	private inner class AtPath(override val path: GPath) : GFieldResolverContext by this
 
 	private inner class Next : GFieldResolverContext by this {
 

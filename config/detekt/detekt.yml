@@ -6,6 +6,25 @@
 # and naming rules are disabled here to avoid double-reporting the same issue
 # from two tools. detekt retains its complexity, smell, and bug rules.
 
+comments:
+  # The whole `comments` ruleset is `active: false` by default, so these rules had never run before being turned on
+  # here. Only the class-level one is armed, and its baseline is genuinely zero — no `excludes` glob beyond the tests
+  # one below, and no `@Suppress`, stands between a new undocumented public type and a failing `check`.
+  #
+  # `UndocumentedPublicFunction` and `UndocumentedPublicProperty` stay off. They are not blocked by overrides — this
+  # detekt version skips overridden declarations for both — but by 108 remaining declarations in `modules/language`
+  # (1 function, 107 properties, most of them primary-constructor `val`s of the AST nodes plus ~40 enum entries) that
+  # no `excludes`-free configuration reaches zero on today. Turning either on with a populated baseline would make the
+  # gate decorative, so they wait until that debt is actually paid.
+  UndocumentedPublicClass:
+    active: true
+    # The rule's own default is a list of eight patterns (`**/test/**`, `**/jvmTest/**`, …), none of which matches
+    # this repo's plural `modules/*/tests/` layout — and detekt REPLACES a list-valued key rather than merging it,
+    # so the pattern has to be spelled out. Same as `TooManyFunctions` and `MagicNumber` below.
+    excludes: ['**/tests/**']
+    # A bare `public companion object` has nothing to say that its enclosing class does not; there are ~77 of them.
+    ignoreDefaultCompanionObject: true
+
 naming:
   # Naming format (function, enum-entry, property, ...) is owned by ktlint.
   active: false

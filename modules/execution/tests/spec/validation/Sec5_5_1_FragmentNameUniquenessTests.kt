@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.5.1 — Fragment Name Uniqueness
+// GraphQL Spec — Fragment Name Uniqueness
+// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
 class Sec5_5_1_FragmentNameUniquenessTests {
 
 	@Test
 	fun testAcceptsUniqueFragments() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...fragA ...fragB } }
@@ -28,7 +29,7 @@ class Sec5_5_1_FragmentNameUniquenessTests {
 	@Test
 	fun testRejectsDuplicateFragmentNames() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain multiple fragments with the same name 'frag'.
@@ -60,7 +61,7 @@ class Sec5_5_1_FragmentNameUniquenessTests {
 	@Test
 	fun testRejectsThreeFragmentsWithTwoSameNames() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain multiple fragments with the same name 'frag'.

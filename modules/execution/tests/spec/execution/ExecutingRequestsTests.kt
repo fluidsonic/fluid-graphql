@@ -16,7 +16,8 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §6.1 — Executing Requests
+// GraphQL Spec — Executing Requests
+// https://spec.graphql.org/draft/#sec-Executing-Requests
 class ExecutingRequestsTests {
 
 	@Test

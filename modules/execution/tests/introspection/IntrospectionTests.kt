@@ -4,6 +4,7 @@ import io.fluidsonic.graphql.GExecutor
 import io.fluidsonic.graphql.GraphQL
 import io.fluidsonic.graphql.default
 import io.fluidsonic.graphql.document
+import io.fluidsonic.graphql.resolve
 import io.fluidsonic.graphql.schema
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -78,7 +79,7 @@ class IntrospectionTests {
 						"types" to listOf(
 							mapOf(
 								"enumValues" to null,
-								"fields" to emptyList<Map<String, Any?>>(),
+								"fields" to listOf(mapOf("name" to "known")),
 								"inputFields" to null,
 								"name" to "Query",
 							),
@@ -162,8 +163,11 @@ class IntrospectionTests {
 
 	companion object {
 
+		// `Query` needs a field to be a valid type at all; `known` is the smallest one that does the job
+		// and is what the expected `fields` entry for `Query` above describes.
 		private val schema = GraphQL.schema {
 			Query {
+				field("known" of String) { resolve { "K" } }
 			}
 		}
 	}

@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.VariableDefinitionNameExclusivityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.8.1 — Variable Uniqueness
+// GraphQL Spec — Variable Uniqueness
+// https://spec.graphql.org/draft/#sec-Variable-Uniqueness
 class Sec5_8_1_VariableUniquenessTests {
 
 	@Test
 	fun testAcceptsUniqueVariables() {
 		assertValidationRule(
-			rule = VariableDefinitionNameExclusivityRule,
+			rule = ::VariableDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}a: Int, ${'$'}b: String) { id }
@@ -23,7 +24,7 @@ class Sec5_8_1_VariableUniquenessTests {
 	@Test
 	fun testRejectsDuplicateVariables() {
 		assertValidationRule(
-			rule = VariableDefinitionNameExclusivityRule,
+			rule = ::VariableDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				Operation 'Q' must not contain multiple variables with the same name '${'$'}a'.
@@ -49,7 +50,7 @@ class Sec5_8_1_VariableUniquenessTests {
 	@Test
 	fun testAcceptsUniqueAcrossOperations() {
 		assertValidationRule(
-			rule = VariableDefinitionNameExclusivityRule,
+			rule = ::VariableDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query Q1(${'$'}a: Int) { id }

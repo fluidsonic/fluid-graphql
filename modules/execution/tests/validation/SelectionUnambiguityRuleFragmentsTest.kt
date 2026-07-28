@@ -3,7 +3,7 @@ package testing
 import io.fluidsonic.graphql.SelectionUnambiguityRule
 import kotlin.test.Test
 
-// §5.3.2 cases that turn on fragment structure — cycles, repeated spreads, and conflicts reached only by following a
+// Field-selection-merging cases that turn on fragment structure — cycles, repeated spreads, and conflicts reached only by following a
 // spread. Split from SelectionUnambiguityRuleTest to keep both files readable.
 //
 // https://github.com/graphql/graphql-js/blob/main/src/validation/__tests__/OverlappingFieldsCanBeMergedRule-test.ts
@@ -16,7 +16,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testAcceptsDirectlyCyclicFragment() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ ...f }
@@ -29,7 +29,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testAcceptsTransitivelyCyclicFragments() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ ...a }
@@ -44,7 +44,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testAcceptsDuplicateFragmentSpread() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ ...a ...a }
@@ -57,7 +57,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testRejectsConflictBetweenTwoFragmentSpreads() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictBetweenTwoFragmentSpreadsErrors,
 			document = TWO_CONFLICTING_FRAGMENT_SPREADS_DOCUMENT,
 			schema = "type Query { foo: String, bar: String }",
@@ -71,7 +71,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	fun testReportsTheSameErrorsOnEveryValidation() {
 		repeat(2) {
 			assertValidationRule(
-				rule = SelectionUnambiguityRule,
+				rule = ::SelectionUnambiguityRule,
 				errors = conflictBetweenTwoFragmentSpreadsErrors,
 				document = TWO_CONFLICTING_FRAGMENT_SPREADS_DOCUMENT,
 				schema = "type Query { foo: String, bar: String }",
@@ -84,7 +84,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testRejectsConflictBetweenTransitivelyReferencedFragments() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictBetweenTransitivelyReferencedFragmentsErrors,
 			document = """
 				|fragment f on Query {
@@ -103,7 +103,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testRejectsConflictWithSelfSpreadingFragment() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictWithSelfSpreadingFragmentErrors,
 			document = """
 				|fragment f on Query {
@@ -120,7 +120,7 @@ class SelectionUnambiguityRuleFragmentsTest {
 	@Test
 	fun testRejectsConflictWithFragmentSpreadUnderTwoTypeConditions() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictWithSpreadUnderTwoTypeConditionsErrors,
 			document = """
 				|fragment f on Pet {

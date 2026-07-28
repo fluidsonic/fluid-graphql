@@ -10,7 +10,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// GraphQL Spec §6.2 — Executing Operations
+// GraphQL Spec — Executing Operations
+// https://spec.graphql.org/draft/#sec-Executing-Operations
 class ExecutingOperationsTests {
 
 	@Test

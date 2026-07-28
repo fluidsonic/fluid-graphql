@@ -8,7 +8,7 @@ class VariableDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testAcceptsUniqueVariableNames() {
 		assertValidationRule(
-			rule = VariableDefinitionNameExclusivityRule,
+			rule = ::VariableDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query someQuery(${'$'}a: Int, ${'$'}b: Int) {
@@ -26,7 +26,7 @@ class VariableDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testRejectsDuplicateVariableNames() {
 		assertValidationRule(
-			rule = VariableDefinitionNameExclusivityRule,
+			rule = ::VariableDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 					Operation 'someQuery' must not contain multiple variables with the same name '${'$'}b'.

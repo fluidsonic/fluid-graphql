@@ -105,7 +105,7 @@ private suspend fun outputCell(typeName: String, resolvedValue: Any): String {
 	val message = (result["errors"] as List<Map<String, Any?>>?)?.firstOrNull()?.get("message") as String?
 
 	return when {
-		// Output coercion runs during field execution, so its failures are field errors and the "data"
+		// Output coercion runs during field execution, so its failures are execution errors and the "data"
 		// key stays present. A missing "data" key would mean a request error instead.
 		!result.containsKey("data") -> "REQUEST-ERROR: $message"
 		message !== null -> "ERROR: $message"

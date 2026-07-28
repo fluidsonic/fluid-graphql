@@ -1123,16 +1123,12 @@ public final class io/fluidsonic/graphql/GResult$Companion {
 }
 
 public final class io/fluidsonic/graphql/GResult$Failure : io/fluidsonic/graphql/GResult {
-	public fun <init> (Lio/fluidsonic/graphql/GError;)V
-	public fun <init> (Ljava/util/List;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/fluidsonic/graphql/GResult$Success : io/fluidsonic/graphql/GResult {
-	public fun <init> (Ljava/lang/Object;Ljava/util/List;)V
-	public synthetic fun <init> (Ljava/lang/Object;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getValue ()Ljava/lang/Object;
 	public fun hashCode ()I

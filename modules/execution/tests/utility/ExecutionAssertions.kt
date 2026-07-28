@@ -17,15 +17,3 @@ internal suspend fun assertExecution(
 	)
 	assertEquals(expected = expected, actual = result)
 }
-
-internal suspend fun assertExecutionErrors(
-	schema: GSchema,
-	document: String,
-	variableValues: Map<String, Any?> = emptyMap(),
-	operationName: String? = null,
-	expectedErrors: List<String>,
-) {
-	val executor = GExecutor.default(schema = schema)
-	val result = executor.execute(document, operationName = operationName, variableValues = variableValues)
-	assertErrors(expected = expectedErrors, actual = result.errors)
-}

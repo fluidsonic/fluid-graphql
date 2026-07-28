@@ -12,7 +12,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testAcceptsDuplicateButIdenticalNameAndAliasSelection() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -30,7 +30,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testAcceptsReorderedObjectArgumentFields() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ foo(bar: {a: null, b: null}) foo(bar: {b: null, a: null}) }
@@ -45,7 +45,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testAcceptsConflictingFieldNamesAndArgumentsForDisjointObjectTypes() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|fragment conflictingDifferingResponses on Pet {
@@ -82,7 +82,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingTypesSelection() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingTypesSelectionErrors,
 			document = """
 				|{
@@ -97,7 +97,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingNullability() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingNullabilityErrors,
 			document = """
 				|{
@@ -119,7 +119,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingListTypes() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingListTypesErrors,
 			document = """
 				|{
@@ -141,7 +141,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingFieldNames() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingFieldNamesErrors,
 			document = """
 				|{
@@ -158,7 +158,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingArguments() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingArgumentsErrors,
 			document = """
 				|{
@@ -175,7 +175,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingSubSelections() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingSubSelectionsErrors,
 			document = """
 				|{
@@ -197,7 +197,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictInASecondOperation() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictInASecondOperationErrors,
 			document = """
 				|query A { x }
@@ -210,7 +210,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictInAFragmentDefinitionAfterAnOperation() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictInAFragmentAfterAnOperationErrors,
 			document = """
 				|{ x }
@@ -225,7 +225,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictUnderUnresolvableFragmentTypeCondition() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictUnderUnresolvableFragmentTypeErrors,
 			document = """
 				|{ ...f } fragment f on Undefined { z: q(x:1) z: q(x:2) }
@@ -241,7 +241,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictUnderUnresolvableInlineFragmentTypeCondition() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictUnderUnresolvableInlineFragmentTypeErrors,
 			document = """
 				|{ ... on Undefined { z: q(x:1) z: q(x:2) } }
@@ -256,7 +256,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictBetweenFieldsWithoutDefinition() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictBetweenFieldsWithoutDefinitionErrors,
 			document = """
 				|{ o { z: nope(x:1) z: nope(x:2) } }
@@ -273,7 +273,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsDifferentTypesAlsoForDisjointObjectTypes() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = differentTypesForDisjointObjectTypesErrors,
 			document = """
 				|fragment conflictingDifferingResponses on Pet {
@@ -308,7 +308,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsDifferingArgumentsOnlyBetweenNonExclusiveObjectTypes() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = differingArgumentsBetweenNonExclusiveTypesErrors,
 			document = """
 				|fragment f on Pet {
@@ -330,7 +330,7 @@ class SelectionUnambiguityRuleTest {
 	@Test
 	fun testRejectsConflictingSubfieldsOfDistinctCompositeTypes() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingSubfieldsOfDistinctCompositeTypesErrors,
 			document = """
 				|fragment f on Pet {

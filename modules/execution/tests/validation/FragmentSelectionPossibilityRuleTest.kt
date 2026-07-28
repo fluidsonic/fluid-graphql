@@ -8,7 +8,7 @@ class FragmentSelectionPossibilityRuleTest {
 	@Test
 	fun testAcceptsFragmentSelectionsOnPossibleTypes() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -84,7 +84,7 @@ class FragmentSelectionPossibilityRuleTest {
 	@Test
 	fun testRejectsSelectionsOfNonexistentFragments() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = listOf(
 				"""
 					Inline fragment on 'AnotherInterface' will never match the unrelated type 'Interface'.
@@ -700,7 +700,7 @@ class FragmentSelectionPossibilityRuleTest {
 		// An input object is not a composite type, so `FragmentTypeConditionValidityRule` owns that error and this rule
 		// must stay silent instead of adding a misleading "will never match the unrelated type".
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{

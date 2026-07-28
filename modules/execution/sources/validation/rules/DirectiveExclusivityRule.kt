@@ -1,9 +1,9 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Directives-Are-Unique-Per-Location
-internal object DirectiveExclusivityRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Directives-Are-Unique-per-Location
+internal class DirectiveExclusivityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onAny(node: GNode, data: ValidationContext, visit: Visit) {
+	override fun onAny(node: GNode, visit: GValidationVisit) {
 		if (node !is GNode.WithDirectives) {
 			return // No directives to check.
 		}
@@ -12,7 +12,7 @@ internal object DirectiveExclusivityRule : ValidationRule.Singleton() {
 			.asSequence()
 			.mapNotNull { directive ->
 				// Unknown.
-				data.schema.directiveDefinition(directive.name)?.let { directive to it }
+				context.schema.directiveDefinition(directive.name)?.let { directive to it }
 			}
 			.filterNot { (_, definition) ->
 				// Repeatable.
@@ -25,7 +25,7 @@ internal object DirectiveExclusivityRule : ValidationRule.Singleton() {
 				directives.size == 1
 			}
 			.forEach { (name, directives) ->
-				data.reportError(
+				context.reportError(
 					message = "Directive '@$name' must not occur multiple times.",
 					nodes = directives.map { it.nameNode },
 				)

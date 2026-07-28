@@ -8,7 +8,7 @@ class FragmentTypeConditionValidityRuleTest {
 	@Test
 	fun testAcceptsFragmentsOnCompositeTypes() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = emptyList(),
 			document = """
 				|fragment fragOnObject on Dog {
@@ -38,7 +38,7 @@ class FragmentTypeConditionValidityRuleTest {
 	@Test
 	fun testRejectsInlineFragmentOnNonexistentType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = listOf(
 				"""
 					Fragment "fragOnScalar" cannot condition on non composite type "Date".
@@ -93,7 +93,7 @@ class FragmentTypeConditionValidityRuleTest {
 	@Test
 	fun testRejectsFragmentOnInputObjectType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = listOf(
 				"""
 					Fragment "fragOnInputObject" cannot condition on non composite type "In".

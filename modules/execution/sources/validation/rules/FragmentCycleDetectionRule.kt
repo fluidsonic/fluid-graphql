@@ -1,54 +1,96 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Fragment-Name-Uniqueness
-internal class FragmentCycleDetectionRule : ValidationRule() {
+// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+internal class FragmentCycleDetectionRule(context: GValidationContext) : ValidationRule(context) {
 
 	private val path: MutableList<GFragmentSelection> = mutableListOf()
 	private val pathIndexByName: MutableMap<String, Int> = mutableMapOf()
 	private val visitedFragments: MutableSet<String> = mutableSetOf()
 
-	override fun onFragmentDefinition(definition: GFragmentDefinition, data: ValidationContext, visit: Visit) {
-		reportCycles(data = data, definition = definition)
+	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {
+		reportCycles(definition = definition)
 	}
 
-	private fun reportCycles(data: ValidationContext, definition: GFragmentDefinition) {
+	/**
+	 * Reports every cycle reachable from [definition], naming the spreads that close it.
+	 *
+	 * Driven by an explicit work list rather than by recursion. Selection-set nesting is bounded by the
+	 * recursive-descent parser, but a fragment spread leads to another fragment definition, which is *not* nested
+	 * inside this one: a chain of N fragments spreading one another has a parse nesting of 1, so recursing per spread
+	 * would be bounded by the stack instead — and a `StackOverflowError` escapes `GDocument.validate` entirely.
+	 *
+	 * The `Leave…` steps are what keep [path] and [pathIndexByName] describing the current path exactly as the nested
+	 * calls did: each is pushed below the steps for the subtree it closes, so it runs once that subtree is done.
+	 */
+	private fun reportCycles(definition: GFragmentDefinition) {
+		val pending = ArrayDeque<Step>()
+		pending.addLast(Step.EnterDefinition(definition = definition))
+
+		while (pending.isNotEmpty()) {
+			when (val step = pending.removeLast()) {
+				is Step.LeaveDefinition -> pathIndexByName.remove(step.name)
+				is Step.LeaveSpread -> path.removeAt(path.size - 1)
+				is Step.EnterDefinition -> enterDefinition(definition = step.definition, pending = pending)
+				is Step.EnterSpread -> enterSpread(spread = step.spread, pending = pending)
+			}
+		}
+	}
+
+	private fun enterDefinition(definition: GFragmentDefinition, pending: ArrayDeque<Step>) {
 		if (!visitedFragments.add(definition.name)) {
 			return
 		}
 
-		val childSelection = definition.selectionSet.findImmediateFragmentSelections()
-			.ifEmpty { return }
+		val childSelections = definition.selectionSet.findImmediateFragmentSelections()
+		if (childSelections.isEmpty()) {
+			return
+		}
 
 		pathIndexByName[definition.name] = path.size
 
-		for (child in childSelection) {
-			path += child
+		pending.addLast(Step.LeaveDefinition(name = definition.name))
 
-			val cycleIndex = pathIndexByName[child.name]
-			if (cycleIndex == null) {
-				val childDefinition = data.document.fragment(child.name)
-				if (childDefinition !== null) {
-					reportCycles(data = data, definition = childDefinition)
-				}
-			} else {
-				val cyclePath = path.drop(cycleIndex).map { it.nameNode }
-				val cycleText = cyclePath
-					.dropLast(1)
-					.ifEmpty { null }
-					?.joinToString(separator = "' -> '") { it.value }
-					?.let { " through '$it'" }
-					.orEmpty()
+		// Reversed so that the spreads are entered in document order once popped, each with its own `LeaveSpread`
+		// underneath it.
+		for (child in childSelections.asReversed()) {
+			pending.addLast(Step.LeaveSpread)
+			pending.addLast(Step.EnterSpread(spread = child))
+		}
+	}
 
-				data.reportError(
-					message = "Fragment '${child.name}' cannot recursively reference itself$cycleText.",
-					nodes = cyclePath,
-				)
-			}
+	private fun enterSpread(spread: GFragmentSelection, pending: ArrayDeque<Step>) {
+		path += spread
 
-			path.removeAt(path.size - 1)
+		val cycleIndex = pathIndexByName[spread.name]
+		if (cycleIndex === null) {
+			context.document.fragment(spread.name)?.let { pending.addLast(Step.EnterDefinition(definition = it)) }
+
+			return
 		}
 
-		pathIndexByName.remove(definition.name)
+		val cyclePath = path.drop(cycleIndex).map { it.nameNode }
+		val cycleText = cyclePath
+			.dropLast(1)
+			.ifEmpty { null }
+			?.joinToString(separator = "' -> '") { it.value }
+			?.let { " through '$it'" }
+			.orEmpty()
+
+		context.reportError(
+			message = "Fragment '${spread.name}' cannot recursively reference itself$cycleText.",
+			nodes = cyclePath,
+		)
+	}
+
+	private sealed interface Step {
+
+		class EnterDefinition(val definition: GFragmentDefinition) : Step
+
+		class EnterSpread(val spread: GFragmentSelection) : Step
+
+		class LeaveDefinition(val name: String) : Step
+
+		data object LeaveSpread : Step
 	}
 
 	private fun GSelectionSet.findImmediateFragmentSelections(target: MutableList<GFragmentSelection> = mutableListOf()): List<GFragmentSelection> {
@@ -62,6 +104,4 @@ internal class FragmentCycleDetectionRule : ValidationRule() {
 
 		return target
 	}
-
-	companion object : Factory(::FragmentCycleDetectionRule)
 }

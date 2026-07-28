@@ -4,8 +4,14 @@ package io.fluidsonic.graphql
  * Executes GraphQL operations against a schema.
  *
  * Use [GExecutor.default] to create an instance configured with a schema, resolvers, and coercers.
- * Call one of the [execute] overloads to run a query, mutation, or subscription document.
+ * Call one of the [execute] overloads to run a query or a mutation.
  * Use [serializeResult] to convert the result into a plain map suitable for JSON serialization.
+ *
+ * **Subscriptions are not supported.** A subscription operation is answered with the request error
+ * "Subscription operations are not yet supported." and nothing is executed. Only `query` and `mutation`
+ * operations run. The specification's *Subscribe* algorithm ends at a source stream that has to be carried
+ * over a transport, and choosing that transport is not this library's decision to make; supporting
+ * subscriptions therefore waits for an API that lets the caller supply it.
  *
  * The overloads differ in whether they validate:
  *
@@ -14,12 +20,13 @@ package io.fluidsonic.graphql
  * - [execute] taking a parsed [GDocument] **skips validation** entirely, equivalent to `execute()` in
  *   `graphql-js`. It assumes the document is already known to be valid.
  *
- * Only failures a client can actually cause — request errors and field errors — are reported in the
+ * Only failures a client can actually cause — request errors and execution errors — are reported in the
  * returned [GResult]. A failure that means the schema is broken or that an API was misused, such as a
  * field without a resolver or a declared type the schema does not define, throws instead: it needs to
  * fail loudly during development rather than answer a client with an internal detail.
  *
  * @see <a href="https://spec.graphql.org/draft/#sec-Executing-Requests">GraphQL specification: Executing Requests</a>
+ * @see <a href="https://spec.graphql.org/draft/#sec-Subscription">GraphQL specification: Subscription</a>
  */
 public interface GExecutor {
 
@@ -83,7 +90,7 @@ public interface GExecutor {
 	 *
 	 * The `"data"` key is omitted entirely if any of those errors is a request error
 	 * (see [GError.isRequestError]). Otherwise the key is always present — set to the response data on
-	 * success, or to `null` if a field error propagated all the way to the root.
+	 * success, or to `null` if an execution error propagated all the way to the root.
 	 *
 	 * @see <a href="https://spec.graphql.org/draft/#sec-Response">GraphQL specification: Response</a>
 	 */

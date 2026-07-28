@@ -295,6 +295,13 @@ class IntrospectionSchemaMergeTests {
 
 	// Nothing has to be primed for introspection to work: a schema built here and queried immediately must
 	// answer correctly, without any prior execution having initialised the executor's internals.
+	//
+	// Suppressed rather than resolved: `serializeResult` returns the response as `Map<String, Any?>` by
+	// contract, so every nested object is erased to `Any?` and no cast into it can be checked. Reading it
+	// through a shape-verifying helper instead would mean either `Map<*, *>`, whose key type projects to
+	// `Nothing` and cannot be indexed by name, or rebuilding each level entry by entry — both of which
+	// obscure the assertion. Every other test here navigates a serialized result the same way.
+	@Suppress("UNCHECKED_CAST")
 	@Test
 	fun introspection_resolvesOnAFreshSchemaWithoutPriorExecution() = runTest {
 		val data = executeSuccessfully(GSchema.parse("type Query { a: String }").valueWithoutErrorsOrThrow(), "{ __schema { queryType { name } } }")

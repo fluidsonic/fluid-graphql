@@ -1,5 +1,22 @@
 package io.fluidsonic.graphql
 
+/**
+ * Where the node being visited sits in its document and in its schema: the enclosing node, and the definitions,
+ * types and selection sets in scope for it.
+ *
+ * This is library-internal ([InternalGraphqlApi]) and carries no compatibility promise. It is used as a visitor's
+ * `Data`, and is `open` so a caller can carry its own state alongside — the validation rules do exactly that.
+ *
+ * **The `related…` properties only advance under a contextualizing traversal** — one set up with `contextualize`, with
+ * `parallelizeContextualized` or with a contextualizing [VisitCoordinator]. A visitor handed a raw `VisitorContext` as
+ * its data reads a context that never moves off its initial state, and nothing reports that: the properties are simply
+ * wrong for every node but the first.
+ *
+ * Every `related…` property is `null` both where it does not apply to the current node and where the document does
+ * not resolve against the schema — an unknown field, an undefined fragment, an unresolvable type reference. A
+ * visitor must treat them as absent rather than impossible, which matters most for validation rules, whose whole
+ * purpose is to run on documents that do not resolve.
+ */
 @InternalGraphqlApi
 public open class VisitorContext(
 	public val document: GDocument,
@@ -12,15 +29,15 @@ public open class VisitorContext(
 	// It used to save and restore each field individually, and `relatedSelectionSet` was left out of both lists —
 	// it leaked out of the first selection set visited and every later sibling saw it as its parent.
 	//
-	// Internal rather than private only because [with] is an internal inline function, which cannot reference a
-	// private type. Treat both this and [State] as private to this class.
-	internal var state: State = State()
+	private var state: State = State()
 
 	// The state of every node the traversal has entered but not yet left, outermost first. It lives on the heap so
 	// that a traversal can be arbitrarily deep without holding one stack frame per level.
 	private val stateStack = mutableListOf<State>()
 
+	/** The node containing the one being visited, or `null` while that is the node the traversal started at. */
 	public val parentNode: GNode? get() = state.parentNode
+
 	public val relatedArgumentDefinition: GArgumentDefinition? get() = state.relatedArgumentDefinition
 	public val relatedDirective: GDirective? get() = state.relatedDirective
 	public val relatedDirectiveDefinition: GDirectiveDefinition? get() = state.relatedDirectiveDefinition
@@ -28,10 +45,27 @@ public open class VisitorContext(
 	public val relatedFieldSelection: GFieldSelection? get() = state.relatedFieldSelection
 	public val relatedFragmentDefinition: GFragmentDefinition? get() = state.relatedFragmentDefinition
 	public val relatedOperationDefinition: GOperationDefinition? get() = state.relatedOperationDefinition
+
+	/** The selection set enclosing [relatedSelectionSet], or `null` at an operation's or fragment's top level. */
 	public val relatedParentSelectionSet: GSelectionSet? get() = state.relatedParentSelectionSet
+
+	/**
+	 * The type that declares whatever the node being visited names: the composite type a selection set selects on,
+	 * or the input object type an object-value field belongs to. This is the type a field or argument is looked up in,
+	 * as opposed to [relatedType], which is the type of the node itself.
+	 */
 	public val relatedParentType: GType? get() = state.relatedParentType
+
 	public val relatedSelection: GSelection? get() = state.relatedSelection
+
+	/** The innermost selection set containing the node being visited, which is that node itself while it is a set. */
 	public val relatedSelectionSet: GSelectionSet? get() = state.relatedSelectionSet
+
+	/**
+	 * The type of the node being visited: a field selection's field type, an argument's or variable's declared type,
+	 * a fragment's type condition, a named type itself. `null` for a node that has no type of its own, such as a
+	 * selection set or a directive.
+	 */
 	public val relatedType: GType? get() = state.relatedType
 
 	/**
@@ -58,16 +92,6 @@ public open class VisitorContext(
 		check(stateStack.isNotEmpty()) { "Cannot leave a node that was never entered." }
 
 		state = stateStack.removeAt(stateStack.size - 1)
-	}
-
-	internal inline fun <Result> with(node: GNode, block: () -> Result): Result {
-		enter(node)
-
-		try {
-			return block()
-		} finally {
-			leave()
-		}
 	}
 
 	// The three `apply…` functions below are one dispatch over every node type that contributes state, split over
@@ -187,10 +211,8 @@ public open class VisitorContext(
 	 *
 	 * Every mutable field of the context lives here so that entering a node is a [copy] and leaving it is a single
 	 * reassignment. Adding a field here therefore cannot go on to be forgotten by a restore.
-	 *
-	 * Internal rather than private only so that the internal inline [with] can reference it.
 	 */
-	internal data class State(
+	private data class State(
 		var parentNode: GNode? = null,
 		var relatedArgumentDefinition: GArgumentDefinition? = null,
 		var relatedDirective: GDirective? = null,

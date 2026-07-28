@@ -27,7 +27,8 @@ private suspend fun introspectedTypeNames(schema: GSchema): List<String> {
 	return (schemaData["types"] as List<Map<String, Any?>>).map { it["name"] as String }
 }
 
-// GraphQL Spec §4.1 — The __schema Meta-Field
+// GraphQL Spec — The __Schema Type
+// https://spec.graphql.org/draft/#sec-The-__Schema-Type
 class SchemaIntrospectionTests {
 
 	@Test

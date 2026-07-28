@@ -64,5 +64,6 @@ private class DefaultNodeWalker(root: GNode) : NodeWalker {
 	}
 }
 
+/** Returns a [NodeWalker] positioned on this node, which is the root of the walk and cannot be ascended past. */
 @InternalGraphqlApi
 public fun GNode.walk(): NodeWalker = DefaultNodeWalker(root = this)

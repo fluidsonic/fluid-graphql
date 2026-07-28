@@ -1,5 +1,6 @@
 package testing
 import io.fluidsonic.graphql.GDocument
+import io.fluidsonic.graphql.GFieldSelection
 import io.fluidsonic.graphql.GNode
 import io.fluidsonic.graphql.GOperationDefinition
 import io.fluidsonic.graphql.GSchema
@@ -26,7 +27,7 @@ class ParallelVisitorTests {
 		).valueWithoutErrorsOrThrow()
 
 		// An empty list of visitors should produce a noOp visitor that does nothing
-		val visitor = emptyList<Visitor<Unit, StackCollectingVisitor.Data>>().parallelize()
+		val visitor = emptyList<Visitor<StackCollectingVisitor.Data>>().parallelize()
 		// Should not throw
 		document.accept(visitor, data = StackCollectingVisitor.Data())
 	}
@@ -297,7 +298,7 @@ class ParallelVisitorTests {
 			""".trimMargin(),
 		).valueWithoutErrorsOrThrow()
 
-		fun observingVisitor(observations: MutableList<String>) = object : Visitor<Unit, VisitorContext>() {
+		fun observingVisitor(observations: MutableList<String>) = object : Visitor<VisitorContext>() {
 
 			override fun onNode(node: GNode, data: VisitorContext, visit: Visit) {
 				observations += "${node::class.simpleName} " +
@@ -334,5 +335,58 @@ class ParallelVisitorTests {
 			"GFieldSelection parent=GSelectionSet relatedFieldDefinition=x" in referenceObservations,
 			"Expected the nested field selection to resolve against Obj, got: $referenceObservations",
 		)
+	}
+
+	// A `VisitorContext` outlives the traversal it is handed to — `Validator` reuses one across a whole validation — so
+	// abandoning the traversal must not leave it advanced to wherever the abort happened. graphql-js does leave its
+	// `TypeInfo` advanced there; see the divergence register in the README.
+	@Test
+	fun abortRestoresTheContext() {
+		val document = GDocument.parse("query { a { deep } }").valueWithoutErrorsOrThrow()
+
+		val schema = GSchema.parse(
+			"""
+			|type Query { a: Inner }
+			|type Inner { deep: String }
+			""".trimMargin(),
+		).valueWithoutErrorsOrThrow()
+
+		val abortingVisitor = object : Visitor<VisitorContext>() {
+
+			override fun onNode(node: GNode, data: VisitorContext, visit: Visit) {
+				if (node is GFieldSelection && node.name == "deep") {
+					visit.abort()
+				}
+			}
+		}
+
+		val context = VisitorContext(document, schema)
+		document.accept(visitor = listOf(abortingVisitor).parallelizeContextualized(), data = context)
+
+		// Without the restore the context stays where 'deep' aborted: parentNode=GSelectionSet, relatedParentType=Inner.
+		assertEquals(actual = context.parentNode, expected = null)
+		assertEquals(actual = context.relatedType, expected = null)
+		assertEquals(actual = context.relatedParentType, expected = null)
+
+		// The three assertions above can only prove the innermost level was restored. Reusing the very context that was
+		// abandoned is what proves every level was, since one level left behind shifts every parent reported below it.
+		val observationsOfReusedContext = mutableListOf<String>()
+		document.accept(visitor = listOf(observingVisitor(observationsOfReusedContext)).parallelizeContextualized(), data = context)
+
+		val observationsOfFreshContext = mutableListOf<String>()
+		document.accept(
+			visitor = listOf(observingVisitor(observationsOfFreshContext)).parallelizeContextualized(),
+			data = VisitorContext(document, schema),
+		)
+
+		assertEquals(actual = observationsOfReusedContext, expected = observationsOfFreshContext)
+	}
+
+	private fun observingVisitor(observations: MutableList<String>) = object : Visitor<VisitorContext>() {
+
+		override fun onNode(node: GNode, data: VisitorContext, visit: Visit) {
+			observations += "${node::class.simpleName} parent=${data.parentNode?.let { it::class.simpleName }} " +
+				"parentType=${data.relatedParentType} type=${data.relatedType}"
+		}
 	}
 }

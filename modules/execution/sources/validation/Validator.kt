@@ -5,7 +5,7 @@ package io.fluidsonic.graphql
  *
  * @param rules The rules to run. Exposed so that a test can assert every registered rule is actually covered.
  */
-internal class Validator(val rules: List<ValidationRule.Provider>) {
+internal class Validator(val rules: List<GValidationRule>) {
 
 	/**
 	 * Validates [document] against [schema] and returns every violation found.
@@ -18,9 +18,15 @@ internal class Validator(val rules: List<ValidationRule.Provider>) {
 	 */
 	fun validate(document: GDocument, schema: GSchema, maxErrors: Int = defaultMaxErrors): List<GError> {
 		val context = ValidationContext(document = document, schema = schema, maxErrors = maxErrors)
+		val publicContext = GValidationContext(context)
+
+		// The internal context is what the traversal advances and what the rules' public context reads through, so it
+		// must be the traversal's data — `parallelizeContextualized` advances it exactly once per node, before the
+		// first rule sees that node and restored only after every rule has finished with the node and its subtree.
+		val visitors: List<Visitor<ValidationContext>> = rules.map { rule -> rule.createVisitor(publicContext).toVisitor() }
 
 		return context.collectingErrors {
-			document.accept(visitor = rules.map { it.provide() }.parallelizeContextualized(), data = context)
+			document.accept(visitor = visitors.parallelizeContextualized(), data = context)
 		}
 	}
 
@@ -29,38 +35,6 @@ internal class Validator(val rules: List<ValidationRule.Provider>) {
 		/** How many errors [validate] reports before abandoning validation, matching graphql-js' `maxErrors`. */
 		const val defaultMaxErrors = 100
 
-		val default = Validator(
-			rules = listOf(
-				AllVariableUsesDefinedRule,
-				AllVariablesUsedRule,
-				AnonymousOperationExclusivityRule,
-				ArgumentExistenceRule,
-				ArgumentRequirementRule,
-				ArgumentUniquenessRule,
-				DirectiveExclusivityRule,
-				DirectiveExistenceRule,
-				DirectiveLocationValidityRule,
-				DocumentExecutabilityRule,
-				FieldSelectionExistenceRule,
-				FragmentCycleDetectionRule,
-				FragmentDefinitionNameExclusivityRule,
-				FragmentDefinitionUsageRule,
-				FragmentSelectionExistenceRule,
-				FragmentSelectionPossibilityRule,
-				FragmentTypeConditionExistenceRule,
-				FragmentTypeConditionValidityRule,
-				ObjectFieldExistenceRule,
-				ObjectFieldNameExclusivityRule,
-				ObjectFieldRequirementRule,
-				OperationDefinitionNameExclusivityRule,
-				ScalarLeavesRule,
-				SelectionUnambiguityRule,
-				SubscriptionRootFieldExclusivityRule,
-				ValueValidityRule,
-				VariableDefinitionNameExclusivityRule,
-				VariableDefinitionTypeValidityRule,
-				VariablesInAllowedPositionRule,
-			),
-		)
+		val default = Validator(rules = GValidationRule.specified)
 	}
 }

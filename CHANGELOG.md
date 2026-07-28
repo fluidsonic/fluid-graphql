@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/).
 
 
+## [0.20.0] - 2026-08-02
+
+### Added
+
+- Validation rules are now public: implement `GValidationRule` and pass it to `GDocument.validate(schema, rules)`.
+- Every specified rule has a named handle on `GValidationRule`, so a rule can be excluded by filtering `specified`.
+- `GDocument.validate` overloads taking an explicit rule list and a `maxErrors` cap.
+- `MaxIntrospectionDepthRule` rejects introspection nested three or more levels deep, and runs by default.
+- `GValidationRule.noSchemaIntrospection` rejects schema introspection when passed explicitly.
+- Schema validation grew from 5 rules to 27, adding member uniqueness, type positions, interface compatibility, deprecation and cycles.
+- `Unknown type` errors now suggest close names.
+- `includeDeprecated` on `__Field.args` and `__Directive.args`, so every `getIntrospectionQuery()` option validates.
+- `GResult.Success` and `GResult.Failure` are nameable, so a `when` over a result is exhaustive.
+
+### Changed
+
+- Document traversal is iterative throughout, leaving the parser's nesting limit as the only depth ceiling.
+- A resolver may return any `Iterable`, `Sequence` or array for a list-typed field.
+- Schema construction rejects dangling type references, `extend` targets that name nothing, and duplicate directive definitions.
+- An object type must define at least one field.
+- The README documents the real custom-scalar coercion API, names the target specification revision, and lists every deliberate divergence from graphql-js.
+- Subscriptions are documented as unsupported rather than implied.
+- Public types are fully documented and a lint ratchet keeps them so; 108 members in `fluid-graphql-language` remain undocumented.
+
+### Removed
+
+- The public constructors of `GResult.Success` and `GResult.Failure`. Use `GResult.success` and `GResult.failure` instead.
+
+### Fixed
+
+- A non-iterable value returned for a list-typed field is an execution error instead of reaching the response.
+- A variable used only in a directive argument, such as `@skip(if: $flag)`, is no longer reported as unused.
+- Validation no longer exhausts the stack on a long chain of fragments spreading one another.
+- A duplicate member declaration resolves to the last one, matching graphql-js.
+
+
 ## [0.19.0] - 2026-07-27
 
 Scalar coercion moves onto the types themselves. It used to live in three parallel tables inside the
@@ -225,6 +261,16 @@ long-standing divergences turned out to be the opposite of what was assumed.
 
 ## [0.16.0] - 2026-03-28
 
+### Removed
+
+- **Breaking.** The JavaScript and Apple (Darwin) targets. The library is Kotlin/JVM only: the
+  `darwin()` and `js()` target declarations, every `sources-js`, `sources-darwin`, `tests-js` and
+  `tests-darwin` directory, all `expect`/`actual` declarations and `@JsName` annotations, and
+  `kotlin-js-store` are gone, and no artifact is published for those platforms any more. Two
+  multiplatform workarounds could be dropped with them, so `Visitor`'s hierarchy is a real
+  `sealed interface` again (KT-52764) and the resolver interfaces are real `fun interface`s
+  instead of factory functions (KT-40165).
+
 ### Changed
 
 - Migrated to fluid-gradle 3.0.0 (Kotlin 2.3.20, Gradle 9.4.1, JDK 21+).
@@ -232,5 +278,7 @@ long-standing divergences turned out to be the opposite of what was assumed.
 
 ### Added
 
-- Comprehensive KDoc on all public API.
+- KDoc on every published public type and on most non-override functions. Overridden members are
+  largely left undocumented and inherit their contract from the declaration they override, so a
+  little over half of all externally visible declarations still carry no KDoc of their own.
 - Test coverage for DSL builders, execution conversion, and visitors.

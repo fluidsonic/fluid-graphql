@@ -1,28 +1,28 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Fragment-Name-Uniqueness
-internal object FragmentTypeConditionExistenceRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+internal class FragmentTypeConditionExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onFragmentDefinition(definition: GFragmentDefinition, data: ValidationContext, visit: Visit) {
-		if (data.schema.resolveType(definition.typeCondition) !== null) {
+	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {
+		if (context.schema.resolveType(definition.typeCondition) !== null) {
 			return // Type exists.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "A fragment must be specified on a type that exist in the schema.",
 			nodes = listOf(definition.typeCondition),
 		)
 	}
 
-	override fun onInlineFragmentSelection(selection: GInlineFragmentSelection, data: ValidationContext, visit: Visit) {
+	override fun onInlineFragmentSelection(selection: GInlineFragmentSelection, visit: GValidationVisit) {
 		val typeCondition = selection.typeCondition
 			?: return // Type condition is optional.
 
-		if (data.schema.resolveType(typeCondition) !== null) {
+		if (context.schema.resolveType(typeCondition) !== null) {
 			return // Type exists.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "A fragment spread must be specified on a type that exist in the schema.",
 			nodes = listOf(typeCondition),
 		)

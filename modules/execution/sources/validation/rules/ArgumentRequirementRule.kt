@@ -1,9 +1,9 @@
 package io.fluidsonic.graphql
 
-internal object ArgumentRequirementRule : ValidationRule.Singleton() {
+internal class ArgumentRequirementRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onDirective(directive: GDirective, data: ValidationContext, visit: Visit) {
-		val definition = data.relatedDirectiveDefinition
+	override fun onDirective(directive: GDirective, visit: GValidationVisit) {
+		val definition = context.relatedDirectiveDefinition
 			?: return // Cannot validate undefined directive.
 
 		val missingArguments = definition.argumentDefinitions
@@ -17,14 +17,14 @@ internal object ArgumentRequirementRule : ValidationRule.Singleton() {
 				"arguments '${missingArguments.joinToString(separator = "', '", lastSeparator = "' and '", transform = { it.name })}'"
 			}
 
-		data.reportError(
+		context.reportError(
 			message = "Directive '@${directive.name}' is missing required $missingArgumentsText.",
 			nodes = listOf(directive.nameNode) + missingArguments.map { it.nameNode },
 		)
 	}
 
-	override fun onFieldSelection(selection: GFieldSelection, data: ValidationContext, visit: Visit) {
-		val fieldDefinition = data.relatedFieldDefinition
+	override fun onFieldSelection(selection: GFieldSelection, visit: GValidationVisit) {
+		val fieldDefinition = context.relatedFieldDefinition
 			?: return // Cannot validate undefined fields.
 
 		val missingArguments = fieldDefinition.argumentDefinitions
@@ -38,7 +38,7 @@ internal object ArgumentRequirementRule : ValidationRule.Singleton() {
 				"arguments '${missingArguments.joinToString(separator = "', '", lastSeparator = "' and '", transform = { it.name })}'"
 			}
 
-		data.reportError(
+		context.reportError(
 			message = "Selection of field '${fieldDefinition.name}' is missing required $missingArgumentsText.",
 			nodes = listOf(selection.nameNode) + missingArguments.map { it.nameNode },
 		)

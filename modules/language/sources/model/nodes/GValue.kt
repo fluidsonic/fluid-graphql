@@ -35,6 +35,7 @@ public sealed class GValue(extensions: GNodeExtensionSet<GValue>, origin: GDocum
 		 */
 		public fun parse(source: GDocumentSource.Parsable): GResult<GValue> = Parser.parseValue(source)
 
+		/** [parse] over [content], with [name] naming the source in the positions of any parse error. */
 		public fun parse(content: String, name: String = "<value>"): GResult<GValue> = parse(GDocumentSource.of(content = content, name = name))
 	}
 

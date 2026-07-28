@@ -9,7 +9,7 @@ package io.fluidsonic.graphql
  *
  * Name validation functions follow the GraphQL October 2021 specification.
  */
-// https://spec.graphql.org/October2021/
+// https://spec.graphql.org/draft/
 public object GLanguage {
 
 	/** Default conventional root type name for query operations. */
@@ -124,8 +124,8 @@ public object GLanguage {
 	 * Enum value names must be valid identifiers, must not start with `__`,
 	 * and must not be `true`, `false`, or `null`.
 	 */
-	// https://spec.graphql.org/October2021/#sec-Enum-Value
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#sec-Enum-Value
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidEnumValue(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		name != "true" &&
 		name != "false" &&
@@ -137,8 +137,8 @@ public object GLanguage {
 	 *
 	 * Field names must be valid identifiers and must not start with `__`.
 	 */
-	// https://spec.graphql.org/October2021/#sec-Objects
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#sec-Objects
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidFieldName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		isValidName(name)
 
@@ -147,8 +147,8 @@ public object GLanguage {
 	 *
 	 * Fragment names must be valid identifiers, must not start with `__`, and must not be `on`.
 	 */
-	// https://spec.graphql.org/October2021/#sec-Language.Fragments
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#sec-Language.Fragments
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidFragmentName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		name != "on" &&
 		isValidName(name)
@@ -158,8 +158,8 @@ public object GLanguage {
 	 *
 	 * Input value names must be valid identifiers and must not start with `__`.
 	 */
-	// https://spec.graphql.org/October2021/#InputValueDefinition
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#InputValueDefinition
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidInputValueName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		isValidName(name)
 
@@ -185,8 +185,8 @@ public object GLanguage {
 	 *
 	 * Introspection names must be valid identifiers and must start with `__`.
 	 */
-	// https://spec.graphql.org/October2021/#Name
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#Name
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidIntrospectionName(name: String): Boolean = name.startsWith(introspectionNamePrefix) &&
 		isValidName(name)
 
@@ -195,7 +195,7 @@ public object GLanguage {
 	 *
 	 * This is the base check used by all the more specific `isValid*` functions.
 	 */
-	// https://spec.graphql.org/October2021/#Name
+	// https://spec.graphql.org/draft/#Name
 	public fun isValidName(name: String): Boolean = nameRegex matches name
 
 	/**
@@ -203,8 +203,8 @@ public object GLanguage {
 	 *
 	 * Type names must be valid identifiers and must not start with `__` (reserved for introspection).
 	 */
-	// https://spec.graphql.org/October2021/#TypeDefinition
-	// https://spec.graphql.org/October2021/#sec-Names.Reserved-Names
+	// https://spec.graphql.org/draft/#TypeDefinition
+	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidTypeName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		isValidName(name)
 }

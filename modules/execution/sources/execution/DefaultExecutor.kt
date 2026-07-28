@@ -48,7 +48,7 @@ internal class DefaultExecutor(
 		)
 	}
 
-	// https://graphql.github.io/graphql-spec/June2018/#ExecuteRequest()
+	// https://spec.graphql.org/draft/#ExecuteRequest()
 	override suspend fun execute(
 		document: GDocument,
 		operationName: String?,
@@ -95,7 +95,7 @@ internal class DefaultExecutor(
 			}
 		}
 
-	// https://graphql.github.io/graphql-spec/June2018/#ExecuteQuery()
+	// https://spec.graphql.org/draft/#ExecuteQuery()
 	private suspend fun executeOperation(strategy: Strategy, context: DefaultExecutorContext): GResult<Map<String, Any?>> = when (strategy) {
 		Strategy.parallel -> context.selectionSetExecutor.execute(
 			selectionSet = context.operation.selectionSet,
@@ -113,7 +113,7 @@ internal class DefaultExecutor(
 		)
 	}
 
-	// https://graphql.github.io/graphql-spec/June2018/#GetOperation()
+	// https://spec.graphql.org/draft/#GetOperation()
 	private fun getOperation(document: GDocument, name: String?) = when (name) {
 		null -> document.definitions.filterIsInstance<GOperationDefinition>().singleOrNull()
 		else -> document.operation(name)
@@ -214,7 +214,7 @@ internal class DefaultExecutor(
 
 	override fun serializeResult(result: GResult<Map<String, Any?>>): Map<String, Any?> = buildMap {
 		// A request error prevents execution from beginning, so the "data" key must be omitted entirely.
-		// A field error keeps the key — set to null if the error propagated all the way to the root.
+		// An execution error keeps the key — set to null if the error propagated all the way to the root.
 		// https://spec.graphql.org/draft/#sec-Response
 		if (result.errors.none { it.isRequestError }) {
 			put("data", result.valueOrNull())

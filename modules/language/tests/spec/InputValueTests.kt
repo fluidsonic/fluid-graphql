@@ -17,7 +17,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-// GraphQL Spec §2.10 — Input Values
+// GraphQL Spec — Input Values
+// https://spec.graphql.org/draft/#sec-Input-Values
 class InputValueTests {
 
 	// -- Int values --

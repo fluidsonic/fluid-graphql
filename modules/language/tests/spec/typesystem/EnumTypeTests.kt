@@ -7,7 +7,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.9 — Enums
+// GraphQL Spec — Enums
+// https://spec.graphql.org/draft/#sec-Enums
 class EnumTypeTests {
 
 	@Test

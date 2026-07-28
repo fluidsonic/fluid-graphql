@@ -3,7 +3,7 @@ package io.fluidsonic.graphql
 // FIXME do we need to consider @skip and @include? if so, can we merge the code with Executor.collectFieldSelections?
 // This is a port of graphql-js' OverlappingFieldsCanBeMergedRule.
 // https://spec.graphql.org/draft/#sec-Field-Selection-Merging
-internal class SelectionUnambiguityRule : ValidationRule() {
+internal class SelectionUnambiguityRule(context: GValidationContext) : ValidationRule(context) {
 
 	private val cachedFieldsAndFragmentSpreads: MutableMap<GSelectionSet, FieldsAndFragmentSpreads> = mutableMapOf()
 	private val comparedFieldsAndFragmentPairs = OrderedPairSet<FieldMap, String>()
@@ -11,15 +11,14 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 
 	// Runs for every selection set, like upstream. Memoization — not a narrower hook — is what keeps this from
 	// re-walking or double-reporting.
-	override fun onSelectionSet(set: GSelectionSet, data: ValidationContext, visit: Visit) {
+	override fun onSelectionSet(set: GSelectionSet, visit: GValidationVisit) {
 		val conflicts = findConflictsWithinSelectionSet(
-			data = data,
-			parentType = data.relatedParentType?.underlyingNamedType,
+			parentType = context.relatedParentType?.underlyingNamedType,
 			selectionSet = set,
 		)
 
 		for (conflict in conflicts) {
-			data.reportError(
+			context.reportError(
 				message = "Fields \"${conflict.responseName}\" conflict because ${conflict.reason.describe()}. " +
 					"Use different aliases on the fields to fetch both if this was intentional.",
 				nodes = conflict.fields1 + conflict.fields2,
@@ -27,17 +26,17 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		}
 	}
 
-	private fun findConflictsWithinSelectionSet(data: ValidationContext, parentType: GNamedType?, selectionSet: GSelectionSet): List<Conflict> {
+	private fun findConflictsWithinSelectionSet(parentType: GNamedType?, selectionSet: GSelectionSet): List<Conflict> {
 		val conflicts = mutableListOf<Conflict>()
-		val (fieldMap, fragmentSpreads) = getFieldsAndFragmentSpreads(data = data, parentType = parentType, selectionSet = selectionSet)
+		val (fieldMap, fragmentSpreads) = getFieldsAndFragmentSpreads(parentType = parentType, selectionSet = selectionSet)
 
-		collectConflictsWithin(data = data, conflicts = conflicts, fieldMap = fieldMap)
+		collectConflictsWithin(conflicts = conflicts, fieldMap = fieldMap)
 
 		for (index1 in fragmentSpreads.indices) {
-			collectConflictsBetweenFieldsAndFragment(data, conflicts, false, fieldMap, fragmentSpreads[index1])
+			collectConflictsBetweenFieldsAndFragment(conflicts, false, fieldMap, fragmentSpreads[index1])
 
 			for (index2 in index1 + 1 until fragmentSpreads.size) {
-				collectConflictsBetweenFragments(data, conflicts, false, fragmentSpreads[index1], fragmentSpreads[index2])
+				collectConflictsBetweenFragments(conflicts, false, fragmentSpreads[index1], fragmentSpreads[index2])
 			}
 		}
 
@@ -45,7 +44,6 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 	}
 
 	private fun findConflictsBetweenSubSelectionSets(
-		data: ValidationContext,
 		areMutuallyExclusive: Boolean,
 		parentType1: GNamedType?,
 		selectionSet1: GSelectionSet,
@@ -53,97 +51,114 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		selectionSet2: GSelectionSet,
 	): List<Conflict> {
 		val conflicts = mutableListOf<Conflict>()
-		val (fieldMap1, fragmentSpreads1) = getFieldsAndFragmentSpreads(data = data, parentType = parentType1, selectionSet = selectionSet1)
-		val (fieldMap2, fragmentSpreads2) = getFieldsAndFragmentSpreads(data = data, parentType = parentType2, selectionSet = selectionSet2)
+		val (fieldMap1, fragmentSpreads1) = getFieldsAndFragmentSpreads(parentType = parentType1, selectionSet = selectionSet1)
+		val (fieldMap2, fragmentSpreads2) = getFieldsAndFragmentSpreads(parentType = parentType2, selectionSet = selectionSet2)
 
-		collectConflictsBetween(data, conflicts, areMutuallyExclusive, fieldMap1, fieldMap2)
+		collectConflictsBetween(conflicts, areMutuallyExclusive, fieldMap1, fieldMap2)
 
 		for (fragmentSpread2 in fragmentSpreads2) {
-			collectConflictsBetweenFieldsAndFragment(data, conflicts, areMutuallyExclusive, fieldMap1, fragmentSpread2)
+			collectConflictsBetweenFieldsAndFragment(conflicts, areMutuallyExclusive, fieldMap1, fragmentSpread2)
 		}
 
 		for (fragmentSpread1 in fragmentSpreads1) {
-			collectConflictsBetweenFieldsAndFragment(data, conflicts, areMutuallyExclusive, fieldMap2, fragmentSpread1)
+			collectConflictsBetweenFieldsAndFragment(conflicts, areMutuallyExclusive, fieldMap2, fragmentSpread1)
 		}
 
 		for (fragmentSpread1 in fragmentSpreads1) {
 			for (fragmentSpread2 in fragmentSpreads2) {
-				collectConflictsBetweenFragments(data, conflicts, areMutuallyExclusive, fragmentSpread1, fragmentSpread2)
+				collectConflictsBetweenFragments(conflicts, areMutuallyExclusive, fragmentSpread1, fragmentSpread2)
 			}
 		}
 
 		return conflicts
 	}
 
+	// Both of the fragment-following functions below use an explicit work list rather than recursion. A fragment spread
+	// leads to a selection set that is not nested inside the current one, so a chain of N fragments spreading one
+	// another drives N levels while having a parse nesting of 1 — recursing per spread would be bounded by the stack
+	// rather than by what the parser accepts, and a `StackOverflowError` escapes `GDocument.validate` entirely.
+	// Last-in-first-out, with the referenced spreads pushed in reverse, reproduces the depth-first pre-order the nested
+	// calls had, so the conflicts come out in the same order.
 	private fun collectConflictsBetweenFieldsAndFragment(
-		data: ValidationContext,
 		conflicts: MutableList<Conflict>,
 		areMutuallyExclusive: Boolean,
 		fieldMap: FieldMap,
 		fragmentSpread: FragmentSpread,
 	) {
-		if (comparedFieldsAndFragmentPairs.has(fieldMap, fragmentSpread.key, areMutuallyExclusive)) {
-			return
-		}
+		val pending = ArrayDeque<FragmentSpread>()
+		pending.addLast(fragmentSpread)
 
-		comparedFieldsAndFragmentPairs.add(fieldMap, fragmentSpread.key, areMutuallyExclusive)
+		while (pending.isNotEmpty()) {
+			val spread = pending.removeLast()
 
-		// Cannot validate a selection that refers to a nonexistent fragment. A fragment whose fields we already
-		// hold contributes nothing new either.
-		val referenced = data.document.fragment(fragmentSpread.node.name)
-			?.let { getReferencedFieldsAndFragmentSpreads(data = data, fragment = it) }
-			?.takeIf { it.fieldMap !== fieldMap }
-			?: return
+			if (comparedFieldsAndFragmentPairs.has(fieldMap, spread.key, areMutuallyExclusive)) {
+				continue
+			}
 
-		collectConflictsBetween(data, conflicts, areMutuallyExclusive, fieldMap, referenced.fieldMap)
+			comparedFieldsAndFragmentPairs.add(fieldMap, spread.key, areMutuallyExclusive)
 
-		for (referencedFragmentSpread in referenced.fragmentSpreads) {
-			collectConflictsBetweenFieldsAndFragment(data, conflicts, areMutuallyExclusive, fieldMap, referencedFragmentSpread)
+			// Cannot validate a selection that refers to a nonexistent fragment. A fragment whose fields we already
+			// hold contributes nothing new either.
+			val referenced = context.document.fragment(spread.node.name)
+				?.let { getReferencedFieldsAndFragmentSpreads(fragment = it) }
+				?.takeIf { it.fieldMap !== fieldMap }
+
+			if (referenced !== null) {
+				collectConflictsBetween(conflicts, areMutuallyExclusive, fieldMap, referenced.fieldMap)
+
+				for (referencedFragmentSpread in referenced.fragmentSpreads.asReversed()) {
+					pending.addLast(referencedFragmentSpread)
+				}
+			}
 		}
 	}
 
 	private fun collectConflictsBetweenFragments(
-		data: ValidationContext,
 		conflicts: MutableList<Conflict>,
 		areMutuallyExclusive: Boolean,
 		fragmentSpread1: FragmentSpread,
 		fragmentSpread2: FragmentSpread,
 	) {
-		if (fragmentSpread1.key == fragmentSpread2.key ||
-			comparedFragmentPairs.has(fragmentSpread1.key, fragmentSpread2.key, areMutuallyExclusive)
-		) {
-			return
-		}
+		val pending = ArrayDeque<Pair<FragmentSpread, FragmentSpread>>()
+		pending.addLast(fragmentSpread1 to fragmentSpread2)
 
-		comparedFragmentPairs.add(fragmentSpread1.key, fragmentSpread2.key, areMutuallyExclusive)
+		while (pending.isNotEmpty()) {
+			val (spread1, spread2) = pending.removeLast()
 
-		// Cannot validate a selection that refers to a nonexistent fragment.
-		val fragment1 = data.document.fragment(fragmentSpread1.node.name)
-		val fragment2 = data.document.fragment(fragmentSpread2.node.name)
-		if (fragment1 === null || fragment2 === null) {
-			return
-		}
+			if (spread1.key == spread2.key || comparedFragmentPairs.has(spread1.key, spread2.key, areMutuallyExclusive)) {
+				continue
+			}
 
-		val (fieldMap1, referencedFragmentSpreads1) = getReferencedFieldsAndFragmentSpreads(data = data, fragment = fragment1)
-		val (fieldMap2, referencedFragmentSpreads2) = getReferencedFieldsAndFragmentSpreads(data = data, fragment = fragment2)
+			comparedFragmentPairs.add(spread1.key, spread2.key, areMutuallyExclusive)
 
-		collectConflictsBetween(data, conflicts, areMutuallyExclusive, fieldMap1, fieldMap2)
+			// Cannot validate a selection that refers to a nonexistent fragment.
+			val fragment1 = context.document.fragment(spread1.node.name)
+			val fragment2 = context.document.fragment(spread2.node.name)
 
-		for (referencedFragmentSpread2 in referencedFragmentSpreads2) {
-			collectConflictsBetweenFragments(data, conflicts, areMutuallyExclusive, fragmentSpread1, referencedFragmentSpread2)
-		}
+			if (fragment1 !== null && fragment2 !== null) {
+				val (fieldMap1, referencedFragmentSpreads1) = getReferencedFieldsAndFragmentSpreads(fragment = fragment1)
+				val (fieldMap2, referencedFragmentSpreads2) = getReferencedFieldsAndFragmentSpreads(fragment = fragment2)
 
-		for (referencedFragmentSpread1 in referencedFragmentSpreads1) {
-			collectConflictsBetweenFragments(data, conflicts, areMutuallyExclusive, referencedFragmentSpread1, fragmentSpread2)
+				collectConflictsBetween(conflicts, areMutuallyExclusive, fieldMap1, fieldMap2)
+
+				// Pushed second-group-first so that the first group is popped first, matching the order of the two loops
+				// the nested calls ran in.
+				for (referencedFragmentSpread1 in referencedFragmentSpreads1.asReversed()) {
+					pending.addLast(referencedFragmentSpread1 to spread2)
+				}
+
+				for (referencedFragmentSpread2 in referencedFragmentSpreads2.asReversed()) {
+					pending.addLast(spread1 to referencedFragmentSpread2)
+				}
+			}
 		}
 	}
 
-	private fun collectConflictsWithin(data: ValidationContext, conflicts: MutableList<Conflict>, fieldMap: FieldMap) {
+	private fun collectConflictsWithin(conflicts: MutableList<Conflict>, fieldMap: FieldMap) {
 		for ((responseName, fields) in fieldMap.fieldsByResponseName) {
 			for (index1 in fields.indices) {
 				for (index2 in index1 + 1 until fields.size) {
 					findConflict(
-						data = data,
 						parentFieldsAreMutuallyExclusive = false,
 						responseName = responseName,
 						field1 = fields[index1],
@@ -154,20 +169,13 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		}
 	}
 
-	private fun collectConflictsBetween(
-		data: ValidationContext,
-		conflicts: MutableList<Conflict>,
-		parentFieldsAreMutuallyExclusive: Boolean,
-		fieldMap1: FieldMap,
-		fieldMap2: FieldMap,
-	) {
+	private fun collectConflictsBetween(conflicts: MutableList<Conflict>, parentFieldsAreMutuallyExclusive: Boolean, fieldMap1: FieldMap, fieldMap2: FieldMap) {
 		for ((responseName, fields1) in fieldMap1.fieldsByResponseName) {
 			val fields2 = fieldMap2.fieldsByResponseName[responseName] ?: continue
 
 			for (field1 in fields1) {
 				for (field2 in fields2) {
 					findConflict(
-						data = data,
 						parentFieldsAreMutuallyExclusive = parentFieldsAreMutuallyExclusive,
 						responseName = responseName,
 						field1 = field1,
@@ -178,13 +186,14 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		}
 	}
 
-	private fun findConflict(
-		data: ValidationContext,
-		parentFieldsAreMutuallyExclusive: Boolean,
-		responseName: String,
-		field1: ResolvedField,
-		field2: ResolvedField,
-	): Conflict? {
+	// Deliberately recursive, unlike the AST traversals, which were made iterative for parity with upstream's
+	// `visit()`. `findConflict` and `findConflictsBetweenSubSelectionSets` descend sub-selection sets by mutual
+	// recursion, exactly as graphql-js' `OverlappingFieldsCanBeMergedRule` does. This pair recurses per level of
+	// *selection-set nesting* only — never per fragment spread, because `collectFieldsAndFragmentSpreads` records a
+	// spread without expanding it, and the two functions that do follow spreads run off explicit work lists. Driving it
+	// d levels deep therefore needs a duplicated response name at every level of genuine nesting, so a parsable
+	// document is exponential in d and the recursive-descent parser gives out first by a wide margin.
+	private fun findConflict(parentFieldsAreMutuallyExclusive: Boolean, responseName: String, field1: ResolvedField, field2: ResolvedField): Conflict? {
 		val node1 = field1.selection
 		val node2 = field2.selection
 		val type1 = field1.type
@@ -221,7 +230,6 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 
 			selectionSet1 !== null && selectionSet2 !== null -> subfieldConflicts(
 				conflicts = findConflictsBetweenSubSelectionSets(
-					data = data,
 					areMutuallyExclusive = areMutuallyExclusive,
 					parentType1 = type1?.underlyingNamedType,
 					selectionSet1 = selectionSet1,
@@ -237,13 +245,12 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		}
 	}
 
-	private fun getFieldsAndFragmentSpreads(data: ValidationContext, parentType: GNamedType?, selectionSet: GSelectionSet): FieldsAndFragmentSpreads {
+	private fun getFieldsAndFragmentSpreads(parentType: GNamedType?, selectionSet: GSelectionSet): FieldsAndFragmentSpreads {
 		cachedFieldsAndFragmentSpreads[selectionSet]?.let { return it }
 
 		val fieldMap = FieldMap()
 		val fragmentSpreads = mutableMapOf<String, FragmentSpread>()
 		collectFieldsAndFragmentSpreads(
-			data = data,
 			parentType = parentType,
 			selectionSet = selectionSet,
 			fieldMap = fieldMap,
@@ -256,12 +263,11 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 		return result
 	}
 
-	private fun getReferencedFieldsAndFragmentSpreads(data: ValidationContext, fragment: GFragmentDefinition): FieldsAndFragmentSpreads {
+	private fun getReferencedFieldsAndFragmentSpreads(fragment: GFragmentDefinition): FieldsAndFragmentSpreads {
 		cachedFieldsAndFragmentSpreads[fragment.selectionSet]?.let { return it }
 
 		return getFieldsAndFragmentSpreads(
-			data = data,
-			parentType = data.schema.resolveType(fragment.typeCondition),
+			parentType = context.schema.resolveType(fragment.typeCondition),
 			selectionSet = fragment.selectionSet,
 		)
 	}
@@ -269,7 +275,6 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 	// Fragment spreads are collected but deliberately not expanded here. That keeps collection non-recursive
 	// across fragments, which is what makes fragment cycles harmless.
 	private fun collectFieldsAndFragmentSpreads(
-		data: ValidationContext,
 		parentType: GNamedType?,
 		selectionSet: GSelectionSet,
 		fieldMap: FieldMap,
@@ -284,7 +289,7 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 					fieldMap.fieldsByResponseName.getOrPut(selection.alias ?: selection.name) { mutableListOf() } += ResolvedField(
 						parentType = parentType,
 						selection = selection,
-						type = definition?.type?.let { data.schema.resolveType(it) },
+						type = definition?.type?.let { context.schema.resolveType(it) },
 					)
 				}
 
@@ -293,8 +298,7 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 					fragmentSpreads[selection.name] = FragmentSpread(key = selection.name, node = selection)
 
 				is GInlineFragmentSelection -> collectFieldsAndFragmentSpreads(
-					data = data,
-					parentType = selection.typeCondition?.let { data.schema.resolveType(it) } ?: parentType,
+					parentType = selection.typeCondition?.let { context.schema.resolveType(it) } ?: parentType,
 					selectionSet = selection.selectionSet,
 					fieldMap = fieldMap,
 					fragmentSpreads = fragmentSpreads,
@@ -302,8 +306,6 @@ internal class SelectionUnambiguityRule : ValidationRule() {
 			}
 		}
 	}
-
-	companion object : Factory(::SelectionUnambiguityRule)
 }
 
 private fun subfieldConflicts(conflicts: List<Conflict>, responseName: String, node1: GFieldSelection, node2: GFieldSelection): Conflict? {

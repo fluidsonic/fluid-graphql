@@ -15,13 +15,43 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.4.3, §3.6.3, §3.7.3, §3.8.3, §3.9.3, §3.10.3 — Type System Extensions,
-// asserted against the kitchen sink schema fixture, which carries all seven extension kinds.
+/**
+ * The twelve type names the kitchen sink schema refers to without defining, defined minimally.
+ *
+ * The fixture is graphql-js's verbatim parser fixture, and upstream's `buildSchema` refuses it outright with an
+ * `Unknown type` error for each of these — it was never meant to become a schema. Supplying the definitions here
+ * rather than in the fixture keeps the fixture byte-identical for the parser, printer and traversal tests that
+ * share it, whose goldens index it line by line.
+ *
+ * `Two` must be an interface because the fixture names it in three `implements` clauses. Nothing here defines a
+ * `schema` block or an `extend` block, so the assertions below that count those are unaffected.
+ */
+private const val kitchenSinkSchemaMissingTypes = """
+	|type QueryType { field: Type }
+	|type MutationType { field: Type }
+	|type SubscriptionType { field: Type }
+	|interface Two { one: Type }
+	|type Type { field: String }
+	|type Story { field: String }
+	|type Article { field: String }
+	|type Advert { field: String }
+	|type Photo { field: String }
+	|type Video { field: String }
+	|type A { field: String }
+	|type B { field: String }
+"""
+
+/** The kitchen sink schema made constructible, without altering any definition it already carries. */
+private fun buildableKitchenSinkSchema(): GSchema = GSchema.parse((kitchenSinkSchema + kitchenSinkSchemaMissingTypes).trimMargin()).valueOrThrow()
+
+// GraphQL Spec — Type System Extensions, asserted against the kitchen sink schema fixture,
+// which carries all seven extension kinds.
+// https://spec.graphql.org/draft/#sec-Type-System-Extensions
 class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testToStringOfKitchenSinkSchemaHasNoExtensions() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 		val printed = schema.toString()
 
 		assertFalse(
@@ -53,7 +83,7 @@ class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testKitchenSinkSchemaMergesObjectTypeExtensions() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 
 		val fooType = schema.resolveType("Foo")
 		assertIs<GObjectType>(fooType)
@@ -81,7 +111,7 @@ class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testKitchenSinkSchemaMergesInterfaceTypeExtensions() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 
 		val barType = schema.resolveType("Bar")
 		assertIs<GInterfaceType>(barType)
@@ -104,7 +134,7 @@ class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testKitchenSinkSchemaMergesUnionAndScalarTypeExtensions() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 
 		val feedType = schema.resolveType("Feed")
 		assertIs<GUnionType>(feedType)
@@ -130,7 +160,7 @@ class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testKitchenSinkSchemaMergesEnumAndInputObjectTypeExtensions() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 
 		val siteType = schema.resolveType("Site")
 		assertIs<GEnumType>(siteType)
@@ -161,7 +191,7 @@ class KitchenSinkSchemaExtensionTests {
 
 	@Test
 	fun testDocumentKeepsExtensionsVerbatim() {
-		val schema = GSchema.parse(kitchenSinkSchema.trimMargin()).valueOrThrow()
+		val schema = buildableKitchenSinkSchema()
 
 		assertEquals(
 			actual = schema.document.definitions.filterIsInstance<GObjectTypeExtension>().size,

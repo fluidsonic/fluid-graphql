@@ -17,7 +17,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §7.1-7.2 — Response Format
+// GraphQL Spec — Response Format and Serialization Format
+// https://spec.graphql.org/draft/#sec-Response-Format
+// https://spec.graphql.org/draft/#sec-Serialization-Format
 class ResponseFormatTests {
 
 	@Test
@@ -99,7 +101,8 @@ class ResponseFormatTests {
 			}
 		}
 		val executor = GExecutor.default(schema = schema)
-		// Parse errors include location information per spec §7.1.2
+		// Parse errors include location information.
+		// https://spec.graphql.org/draft/#sec-Errors.Error-Result-Format
 		val result = executor.serializeResult(executor.execute("{ { }"))
 
 		val errors = result["errors"] as List<*>
@@ -208,7 +211,7 @@ class ResponseFormatTests {
 		val executor = GExecutor.default(schema = schema)
 		val result = executor.serializeResult(executor.execute("{ required }"))
 
-		// A field error nullifying the root keeps the "data" key, set to null.
+		// An execution error nullifying the root keeps the "data" key, set to null.
 		assertTrue(result.containsKey("data"), "expected the 'data' key to be present but got: $result")
 		assertNull(result["data"])
 		assertNotNull(result["errors"])

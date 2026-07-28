@@ -32,6 +32,7 @@ public interface GNodeExtensionSet<out Node : GNode> {
 	/** Mutable builder for constructing a [GNodeExtensionSet]. */
 	public interface Builder<out Node : GNode> {
 
+		/** Returns a snapshot of the entries set so far; later changes to this builder do not affect it. */
 		public fun build(): GNodeExtensionSet<Node>
 
 		/** Returns the value associated with [key], or `null` if not set. */
@@ -44,6 +45,7 @@ public interface GNodeExtensionSet<out Node : GNode> {
 
 		public companion object {
 
+			/** Returns a new builder with no entries. */
 			public fun <Node : GNode> default(): Builder<Node> = Default()
 		}
 

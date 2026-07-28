@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.5.3 — Fragments On Composite Types
+// GraphQL Spec — Fragments on Object, Interface or Union Types
+// https://spec.graphql.org/draft/#sec-Fragments-on-Object-Interface-or-Union-Types
 class Sec5_5_3_FragmentsOnCompositeTypesTests {
 
 	@Test
 	fun testAcceptsFragmentOnObject() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = emptyList(),
 			document = """
 				|fragment f on Dog { name }
@@ -26,7 +27,7 @@ class Sec5_5_3_FragmentsOnCompositeTypesTests {
 	@Test
 	fun testAcceptsFragmentOnInterface() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = emptyList(),
 			document = """
 				|fragment f on Pet { name }
@@ -42,7 +43,7 @@ class Sec5_5_3_FragmentsOnCompositeTypesTests {
 	@Test
 	fun testAcceptsFragmentOnUnion() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = emptyList(),
 			document = """
 				|fragment f on CatOrDog { __typename }
@@ -59,7 +60,7 @@ class Sec5_5_3_FragmentsOnCompositeTypesTests {
 	@Test
 	fun testRejectsFragmentOnScalar() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = listOf(
 				"""
 				Fragment "f" cannot condition on non composite type "String".
@@ -83,7 +84,7 @@ class Sec5_5_3_FragmentsOnCompositeTypesTests {
 	@Test
 	fun testRejectsInlineFragmentOnScalar() {
 		assertValidationRule(
-			rule = FragmentTypeConditionValidityRule,
+			rule = ::FragmentTypeConditionValidityRule,
 			errors = listOf(
 				"""
 				Fragment cannot condition on non composite type "String".

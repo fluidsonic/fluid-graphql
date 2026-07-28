@@ -8,7 +8,7 @@ class DirectiveExclusivityRuleTest {
 	@Test
 	fun testAcceptsDirectivesThatOccurOnlyOnceOrThatAreRepeatable() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query {
@@ -28,7 +28,7 @@ class DirectiveExclusivityRuleTest {
 	@Test
 	fun testRejectsRepeatingDirectivesThatAreNotDefinedToBeRepeatable() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = listOf(
 				"""
 					Directive '@foo' must not occur multiple times.

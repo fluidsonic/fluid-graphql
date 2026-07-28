@@ -9,7 +9,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §2.3 — Document
+// GraphQL Spec — Document
+// https://spec.graphql.org/draft/#sec-Document
 class DocumentTests {
 
 	@Test

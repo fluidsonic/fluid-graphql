@@ -12,7 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// GraphQL Spec §4.5 — Enum Value Introspection
+// GraphQL Spec — The __EnumValue Type
+// https://spec.graphql.org/draft/#sec-The-__EnumValue-Type
 class EnumValueIntrospectionTests {
 
 	@Test

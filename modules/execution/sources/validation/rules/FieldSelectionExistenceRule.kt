@@ -1,16 +1,16 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Field-Selections-on-Objects-Interfaces-and-Unions-Types
-internal object FieldSelectionExistenceRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Field-Selections
+internal class FieldSelectionExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onFieldSelection(selection: GFieldSelection, data: ValidationContext, visit: Visit) {
-		val parentType = data.relatedParentType ?: return
-		val fieldDefinition = data.relatedFieldDefinition
+	override fun onFieldSelection(selection: GFieldSelection, visit: GValidationVisit) {
+		val parentType = context.relatedParentType ?: return
+		val fieldDefinition = context.relatedFieldDefinition
 		if (fieldDefinition != null) {
 			return
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "Cannot select nonexistent field '${selection.name}' on type '${parentType.name}'.",
 			nodes = listOf(selection.nameNode),
 		)

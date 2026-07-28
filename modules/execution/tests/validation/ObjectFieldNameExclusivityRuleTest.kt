@@ -8,7 +8,7 @@ class ObjectFieldNameExclusivityRuleTest {
 	@Test
 	fun testAcceptsUniqueObjectFieldNames() {
 		assertValidationRule(
-			rule = ObjectFieldNameExclusivityRule,
+			rule = ::ObjectFieldNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -22,7 +22,7 @@ class ObjectFieldNameExclusivityRuleTest {
 	@Test
 	fun testRejectsDuplicateObjectFieldNames() {
 		assertValidationRule(
-			rule = ObjectFieldNameExclusivityRule,
+			rule = ::ObjectFieldNameExclusivityRule,
 			errors = listOf(
 				"""
 					An input object can only have a single field named 'a'.

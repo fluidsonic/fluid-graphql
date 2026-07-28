@@ -1,10 +1,10 @@
 package io.fluidsonic.graphql
 
 private class ParallelVisitor<Data>(
-	private val children: List<Visitor<Unit, Data>>,
+	private val children: List<Visitor<Data>>,
 	private val enter: (node: GNode, data: Data) -> Unit,
 	private val leave: (data: Data) -> Unit,
-) : Visitor<Unit, Data>() {
+) : Visitor<Data>() {
 
 	// FIXME We must use Visit to orchestrate node traversal rather than doing so by ourselves in ParallelVisit.
 	override fun onNode(node: GNode, data: Data, visit: Visit) = ParallelVisit(root = node, data = data, children = children, enter = enter, leave = leave).run()
@@ -24,7 +24,7 @@ private class ParallelVisitor<Data>(
 private class ParallelVisit<Data>(
 	root: GNode,
 	private val data: Data,
-	private val children: List<Visitor<Unit, Data>>,
+	private val children: List<Visitor<Data>>,
 	private val enter: (node: GNode, data: Data) -> Unit,
 	private val leave: (data: Data) -> Unit,
 ) {
@@ -114,15 +114,19 @@ private class ParallelVisit<Data>(
 		val depth = frames.size
 		val frame = frames.removeAt(depth - 1)
 
-		runAfterChildren(frame, depth = depth)
+		// In a `finally`, because the frame is off the stack by now: a block that throws would otherwise leave this one
+		// node entered and never left, and `run`'s own unwind can only reach the ancestors still on the stack.
+		try {
+			runAfterChildren(frame, depth = depth)
 
-		for (index in skippedAtDepths.indices) {
-			if (skippedAtDepths[index] == depth) {
-				skippedAtDepths[index] = -1
+			for (index in skippedAtDepths.indices) {
+				if (skippedAtDepths[index] == depth) {
+					skippedAtDepths[index] = -1
+				}
 			}
+		} finally {
+			leave(data)
 		}
-
-		leave(data)
 	}
 
 	private fun runAfterChildren(frame: Frame, depth: Int) {
@@ -169,7 +173,7 @@ private class ParallelVisit<Data>(
 
 	private class RegisteredBlock(val visitorIndex: Int, val block: () -> Unit)
 
-	private class ChildVisit<Data>(private val parent: ParallelVisit<Data>, private val visitor: Visitor<Unit, Data>, private val index: Int) : Visit {
+	private class ChildVisit<Data>(private val parent: ParallelVisit<Data>, private val visitor: Visitor<Data>, private val index: Int) : Visit {
 
 		// How the visitor used this [Visit] for the node currently being dispatched. Everything that outlives one
 		// dispatch — whether the visitor has aborted, whether it is skipping a subtree — lives in [ParallelVisit].
@@ -260,22 +264,39 @@ private class ParallelVisit<Data>(
 	}
 }
 
+/**
+ * Combines these visitors into one that runs them all over a single traversal, in this iterable's order for every node.
+ *
+ * "Parallel" is lock-step, not concurrent: no thread or coroutine is involved. Each visitor's [Visitor.onNode] runs and
+ * returns before the next one sees that node, and the subtree follows only once all of them have seen it — so the
+ * visitors share one deterministic traversal and their observations come out in document order rather than grouped by
+ * visitor.
+ *
+ * Each visitor gets its own [Visit], so skipping a subtree or aborting takes only that visitor out; the traversal ends
+ * early only once every one of them has aborted.
+ *
+ * An empty iterable yields [Visitor.noOp].
+ */
 @InternalGraphqlApi
-public fun <Data> Iterable<Visitor<Unit, Data>>.parallelize(): Visitor<Unit, Data> = parallelize(enter = { _, _ -> }, leave = {})
+public fun <Data> Iterable<Visitor<Data>>.parallelize(): Visitor<Data> = parallelize(enter = { _, _ -> }, leave = {})
 
 /**
  * Like [parallelize], but advances the [VisitorContext] exactly once per node — before the first visitor sees that
  * node and restored only after every visitor has finished with it and its entire subtree.
  *
- * This exists as a separate function rather than as a `parallelize().contextualize()` composition because
- * [ParallelVisitor] drives the traversal itself, so an outer contextualizing visitor would only ever see the root.
+ * The context advanced is the one the traversal was started with, never whatever a visitor substitutes for a subtree
+ * through [Visitor.visitChildren]: a substituted context is passed down as it is and never advanced. See
+ * [Visit.visitChildren].
+ *
+ * This exists as a separate function rather than as a composition with a contextualizing visitor because
+ * [ParallelVisitor] drives the traversal itself, so such a visitor would only ever see the root. Advancing the context
+ * is a coordinator's job for that reason — [VisitCoordinator.defaultContextualized] is the single-visitor counterpart.
  */
 @InternalGraphqlApi
-public fun <Data : VisitorContext> Iterable<Visitor<Unit, Data>>.parallelizeContextualized(): Visitor<Unit, Data> =
+public fun <Data : VisitorContext> Iterable<Visitor<Data>>.parallelizeContextualized(): Visitor<Data> =
 	parallelize(enter = { node, context -> context.enter(node) }, leave = { context -> context.leave() })
 
-private fun <Data> Iterable<Visitor<Unit, Data>>.parallelize(enter: (node: GNode, data: Data) -> Unit, leave: (data: Data) -> Unit): Visitor<Unit, Data> =
-	toList()
-		.ifEmpty { null }
-		?.let { ParallelVisitor(children = it, enter = enter, leave = leave) }
-		?: Visitor.noOp()
+private fun <Data> Iterable<Visitor<Data>>.parallelize(enter: (node: GNode, data: Data) -> Unit, leave: (data: Data) -> Unit): Visitor<Data> = toList()
+	.ifEmpty { null }
+	?.let { ParallelVisitor(children = it, enter = enter, leave = leave) }
+	?: Visitor.noOp()

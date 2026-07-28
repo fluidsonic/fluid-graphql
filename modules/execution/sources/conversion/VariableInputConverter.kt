@@ -1,6 +1,6 @@
 package io.fluidsonic.graphql
 
-// http://spec.graphql.org/draft/#CoerceVariableValues()
+// https://spec.graphql.org/draft/#CoerceVariableValues()
 internal object VariableInputConverter {
 
 	/**

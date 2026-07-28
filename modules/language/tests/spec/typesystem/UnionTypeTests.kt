@@ -8,7 +8,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.8 — Unions
+// GraphQL Spec — Unions
+// https://spec.graphql.org/draft/#sec-Unions
 class UnionTypeTests {
 
 	@Test

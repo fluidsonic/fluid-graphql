@@ -5,7 +5,8 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.3.2 — Field Selection Merging
+// GraphQL Spec — Field Selection Merging
+// https://spec.graphql.org/draft/#sec-Field-Selection-Merging
 //
 // Expected errors live in the file-level constants below the class. Each message line is hand-written from the
 // upstream (graphql-js) catalogue; only the `<document>:line:column` blocks are taken from the test harness.
@@ -14,7 +15,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testAcceptsIdenticalFields() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ foo foo }
@@ -28,7 +29,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testAcceptsIdenticalAliasedFields() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ x: foo x: foo }
@@ -42,7 +43,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testAcceptsSameAliasOnFragments() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -61,7 +62,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testAcceptsIdenticalFieldArgs() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = emptyList(),
 			document = """
 				|{ foo(a: 1) foo(a: 1) }
@@ -76,7 +77,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testRejectsDifferentReturnTypeSameAlias() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = differentReturnTypeSameAliasErrors,
 			document = """
 				|{ id id: foo }
@@ -90,7 +91,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testRejectsConflictingArgsSameAlias() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingArgsSameAliasErrors,
 			document = """
 				|{ x: foo(a: 1) x: foo(a: 2) }
@@ -105,7 +106,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testRejectsTwoConflictingSelectionsWithOneError() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = twoConflictingSelectionsErrors,
 			document = """
 				|{ foo(bar: 1) foo(bar: 2) }
@@ -119,7 +120,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testRejectsThreeConflictingSelectionsWithThreeErrors() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = threeConflictingSelectionsErrors,
 			document = """
 				|{ foo(bar: 1) foo(bar: 2) foo(bar: 3) }
@@ -133,7 +134,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testRejectsFourConflictingSelectionsWithSixErrors() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = fourConflictingSelectionsErrors,
 			document = """
 				|{ foo(bar: 1) foo(bar: 2) foo(bar: 3) foo(bar: 4) }
@@ -150,7 +151,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsANestedConflictOnceWhenTheEnclosingFieldIsSelectedOnce() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = nestedConflictUnderSingleFieldErrors,
 			document = """
 				|{ o { k: a k: b } }
@@ -165,7 +166,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsThreeErrorsWhenBothTheEnclosingFieldsAndTheirSubfieldsConflict() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = enclosingAndSubfieldConflictErrors,
 			document = """
 				|{ o { k: a k: b } o { k: a k: b } }
@@ -180,7 +181,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsTwoErrorsWhenOnlyOneSubSelectionConflictsInternally() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = oneSubSelectionConflictErrors,
 			document = """
 				|{ o { k: a k: b } o { k: b } }
@@ -195,7 +196,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsDifferentFieldNamesAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = differentFieldNamesReasonErrors,
 			document = """
 				|{ x: foo x: bar }
@@ -209,7 +210,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsDifferingArgumentsAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = differingArgumentsReasonErrors,
 			document = """
 				|{ foo(a: 1) foo(a: 2) }
@@ -225,7 +226,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsConflictingTypesAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingTypesReasonErrors,
 			document = """
 				|fragment f on Pet {
@@ -245,7 +246,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsConflictingListTypesAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = conflictingListTypesReasonErrors,
 			document = """
 				|fragment f on Pet {
@@ -265,7 +266,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsNestedSubfieldConflictAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = nestedSubfieldReasonErrors,
 			document = """
 				|{ o { o { k: a } } o { o { k: b } } }
@@ -281,7 +282,7 @@ class Sec5_3_2_FieldSelectionMergingTests {
 	@Test
 	fun testReportsSeveralNestedSubfieldConflictsAsReason() {
 		assertValidationRule(
-			rule = SelectionUnambiguityRule,
+			rule = ::SelectionUnambiguityRule,
 			errors = severalNestedSubfieldReasonsErrors,
 			document = """
 				|{ o { p { k: m j: m } } o { p { k: n j: n } } }

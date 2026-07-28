@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.2.3 — Lone Anonymous Operation
+// GraphQL Spec — Lone Anonymous Operation
+// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation
 class Sec5_2_3_LoneAnonymousOperationTests {
 
 	@Test
 	fun testAcceptsZeroOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|fragment f on Query { id }
@@ -25,7 +26,7 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 	@Test
 	fun testAcceptsOneAnonymousOperation() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ id }
@@ -39,7 +40,7 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 	@Test
 	fun testAcceptsTwoNamedOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q1 { id }
@@ -54,7 +55,7 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 	@Test
 	fun testRejectsAnonymousWithNamed() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain more than one operation if it contains an anonymous operation.
@@ -78,7 +79,7 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 	@Test
 	fun testRejectsTwoAnonymousOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain more than one operation if it contains an anonymous operation.
@@ -107,7 +108,7 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 	@Test
 	fun testRejectsMixedAnonymousAndNamed() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain more than one operation if it contains an anonymous operation.

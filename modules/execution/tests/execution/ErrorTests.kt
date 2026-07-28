@@ -5,6 +5,7 @@ import io.fluidsonic.graphql.GExecutor
 import io.fluidsonic.graphql.GraphQL
 import io.fluidsonic.graphql.default
 import io.fluidsonic.graphql.document
+import io.fluidsonic.graphql.resolve
 import io.fluidsonic.graphql.schema
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -23,7 +24,9 @@ class ErrorTests {
 	// the same document into a request error.
 	@Test
 	fun testInvalidFieldInNonValidatedQueryIsSkipped() = runTest {
-		val schema = GraphQL.schema { Query {} }
+		// `Query` needs a field to be a valid type at all, but the document must not select it: what is
+		// under test is that the *unknown* `foo` leaves no response key behind.
+		val schema = GraphQL.schema { Query { field("known" of String) { resolve { "K" } } } }
 		val document = GDocument.parse("{ foo }").valueOrThrow()
 
 		val executor = GExecutor.default(schema = schema)

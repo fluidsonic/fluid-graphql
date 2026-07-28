@@ -15,6 +15,11 @@ package io.fluidsonic.graphql
  *
  * Nested `With*` interfaces declare optional capabilities such as having a name, directives,
  * field definitions, etc. They are mixed into concrete node classes.
+ *
+ * Most concrete node classes have a secondary constructor that takes names and descriptions as `String` instead of
+ * as [GName] and [GStringValue]. It is a convenience for building an AST by hand: it accepts no [origin] — neither
+ * for the node nor for the nodes it wraps those strings in — so nothing built through it can report a source
+ * position. Use the primary constructor for a node that has to stay traceable to a document.
  */
 public sealed class GNode(public val extensions: GNodeExtensionSet<GNode>, public val origin: GDocumentPosition?) {
 
@@ -655,7 +660,7 @@ public sealed class GCompositeType(
  * Unlike the built-in scalars, custom scalars require coercion logic to be registered
  * in the execution layer.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-Scalars.Input-Coercion
+// https://spec.graphql.org/draft/#sec-Scalars.Input-Coercion
 public class GCustomScalarType(
 	name: GName,
 	description: GStringValue? = null,
@@ -796,8 +801,8 @@ public class GDirectiveDefinition(
 }
 
 /** A GraphQL enum type definition. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Enums
-// https://graphql.github.io/graphql-spec/draft/#sec-Enums.Input-Coercion
+// https://spec.graphql.org/draft/#sec-Enums
+// https://spec.graphql.org/draft/#sec-Enums.Input-Coercion
 public class GEnumType(
 	name: GName,
 	public val values: List<GEnumValueDefinition>,
@@ -1177,8 +1182,8 @@ public class GInputObjectArgumentDefinition(
  * An input object is an input type only: it is not a [GCompositeType], so it cannot be used as a
  * fragment type condition and cannot have a selection set applied to it.
  */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Input-Objects
-// https://graphql.github.io/graphql-spec/June2018/#sec-Input-Object
+// https://spec.graphql.org/draft/#sec-Input-Objects
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Input-Object
 public class GInputObjectType(
 	name: GName,
 	override val argumentDefinitions: List<GInputObjectArgumentDefinition>,
@@ -1268,8 +1273,8 @@ public class GInputObjectTypeExtension(
 }
 
 /** A GraphQL interface type definition. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Interfaces
-// https://graphql.github.io/graphql-spec/June2018/#sec-Interface
+// https://spec.graphql.org/draft/#sec-Interfaces
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Interface
 public class GInterfaceType(
 	name: GName,
 	override val fieldDefinitions: List<GFieldDefinition>,
@@ -1392,8 +1397,8 @@ public sealed class GLeafType(
 }
 
 /** A resolved GraphQL list type, wrapping an [elementType]. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Type-System.List
-// https://graphql.github.io/graphql-spec/June2018/#sec-Type-Kinds.List
+// https://spec.graphql.org/draft/#sec-List
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.List
 public class GListType(elementType: GType, extensions: GNodeExtensionSet<GListType> = GNodeExtensionSet.empty()) :
 	GWrappingType(
 		extensions = extensions,
@@ -1584,8 +1589,8 @@ public class GNamedTypeRef(name: GName, origin: GDocumentPosition? = null, exten
 }
 
 /** A resolved GraphQL non-null type, wrapping a [nullableType]. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Type-System.Non-Null
-// https://graphql.github.io/graphql-spec/June2018/#sec-Type-Kinds.Non-Null
+// https://spec.graphql.org/draft/#sec-Non-Null
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Non-Null
 public class GNonNullType(nullableType: GType, extensions: GNodeExtensionSet<GNonNullType> = GNodeExtensionSet.empty()) :
 	GWrappingType(
 		extensions = extensions,
@@ -1653,8 +1658,8 @@ public fun GNonNullTypeRef(name: String, extensions: GNodeExtensionSet<GNonNullT
 	GNonNullTypeRef(GTypeRef(name), extensions = extensions)
 
 /** A GraphQL object type definition. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Objects
-// https://graphql.github.io/graphql-spec/June2018/#sec-Object
+// https://spec.graphql.org/draft/#sec-Objects
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Object
 public class GObjectType(
 	name: GName,
 	override val fieldDefinitions: List<GFieldDefinition>,
@@ -1821,8 +1826,8 @@ public class GOperationTypeDefinition(
  * shared instance would leak one schema's coercer into every other schema in the process. Reference
  * identity is therefore not stable across schemas, and [equals] compares by name and class instead.
  */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Scalars
-// https://graphql.github.io/graphql-spec/June2018/#sec-Scalar
+// https://spec.graphql.org/draft/#sec-Scalars
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Scalar
 public sealed class GScalarType(
 	name: GName,
 	description: GStringValue?,
@@ -2038,25 +2043,35 @@ public fun GStringValue(value: String): GStringValue = GStringValue(value = valu
  * Use [isInputType] / [isOutputType] to check usage context, and [isSubtypeOf] / [isSupertypeOf]
  * to test subtype relationships. The companion [GType.defaultTypes] creates the five built-in scalars.
  */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Wrapping-Types
-// https://graphql.github.io/graphql-spec/June2018/#sec-Types
-// https://graphql.github.io/graphql-spec/June2018/#sec-The-__Type-Type
+// https://spec.graphql.org/draft/#sec-Wrapping-Types
+// https://spec.graphql.org/draft/#sec-Types
+// https://spec.graphql.org/draft/#sec-The-__Type-Type
 public sealed class GType(extensions: GNodeExtensionSet<GType>, public val kind: Kind, origin: GDocumentPosition?) :
 	GTypeSystemDefinition(
 		extensions = extensions,
 		origin = origin,
 	) {
 
+	/**
+	 * The type's name as it is written in GraphQL — including the wrapper syntax of a [GWrappingType], so `[Foo!]!`
+	 * rather than `Foo`. Only a [GNamedType]'s name is a bare name that a schema can be asked to look up.
+	 */
 	public abstract val name: String
+
+	/** The [GNamedType] this type ultimately wraps, with every list and non-null wrapper stripped off. */
 	public abstract val underlyingNamedType: GNamedType
 
+	/** This type wrapped in [GNonNullType], or this type itself if it is already non-null. */
 	public open val nonNullable: GNonNullType get() = GNonNullType(this)
+
+	/** This type with an outermost [GNonNullType] removed, or this type itself if it has none. */
 	public open val nullableType: GType get() = this
 
+	/** A [GTypeRef] naming this type, preserving the list and non-null wrappers. */
 	public abstract fun toRef(): GTypeRef
 
 	/** Returns `true` if this type can be used as an input type ([GScalarType], [GEnumType], [GInputObjectType], and [GWrappingType] wrappers thereof). */
-	// https://graphql.github.io/graphql-spec/June2018/#IsInputType()
+	// https://spec.graphql.org/draft/#IsInputType()
 	public fun isInputType(): Boolean = when (this) {
 		is GWrappingType -> wrappedType.isInputType()
 		is GScalarType, is GEnumType, is GInputObjectType -> true
@@ -2064,7 +2079,7 @@ public sealed class GType(extensions: GNodeExtensionSet<GType>, public val kind:
 	}
 
 	/** Returns `true` if this type can be used as an output type ([GScalarType], [GObjectType], [GInterfaceType], [GUnionType], [GEnumType], and [GWrappingType] wrappers thereof). */
-	// https://graphql.github.io/graphql-spec/June2018/#IsOutputType()
+	// https://spec.graphql.org/draft/#IsOutputType()
 	public fun isOutputType(): Boolean = when (this) {
 		is GWrappingType -> wrappedType.isOutputType()
 		is GScalarType, is GObjectType, is GInterfaceType, is GUnionType, is GEnumType -> true
@@ -2097,8 +2112,8 @@ public sealed class GType(extensions: GNodeExtensionSet<GType>, public val kind:
 	}
 
 	/** Identifies the kind of a [GType] at runtime, matching the `__TypeKind` introspection enum. */
-	// https://graphql.github.io/graphql-spec/June2018/#sec-Schema-Introspection
-	// https://graphql.github.io/graphql-spec/June2018/#sec-Type-Kinds
+	// https://spec.graphql.org/draft/#sec-Schema-Introspection
+	// https://spec.graphql.org/draft/#sec-The-__Type-Type
 	public enum class Kind {
 
 		ENUM,
@@ -2165,9 +2180,13 @@ public sealed class GTypeRef(extensions: GNodeExtensionSet<GTypeRef>, origin: GD
 		origin = origin,
 	) {
 
+	/** The bare name this reference ultimately names, with every list and non-null wrapper stripped off. */
 	public abstract val underlyingName: String
 
+	/** This reference wrapped in [GNonNullTypeRef], or this reference itself if it is already non-null. */
 	public open val nonNullableRef: GNonNullTypeRef get() = GNonNullTypeRef(this)
+
+	/** This reference with an outermost [GNonNullTypeRef] removed, or this reference itself if it has none. */
 	public open val nullableRef: GTypeRef get() = this
 
 	abstract override fun equals(other: Any?): Boolean
@@ -2182,6 +2201,7 @@ public sealed class GTypeRef(extensions: GNodeExtensionSet<GTypeRef>, origin: GD
 		 */
 		public fun parse(source: GDocumentSource.Parsable): GResult<GTypeRef> = Parser.parseTypeReference(source)
 
+		/** [parse] over [content], with [name] naming the source in the positions of any parse error. */
 		public fun parse(content: String, name: String = "<type reference>"): GResult<GTypeRef> = parse(GDocumentSource.of(content = content, name = name))
 	}
 }
@@ -2233,8 +2253,8 @@ public sealed class GTypeSystemExtension(extensions: GNodeExtensionSet<GTypeSyst
 }
 
 /** A GraphQL union type definition. */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Unions
-// https://graphql.github.io/graphql-spec/June2018/#sec-Union
+// https://spec.graphql.org/draft/#sec-Unions
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Union
 public class GUnionType(
 	name: GName,
 	public val possibleTypes: List<GNamedTypeRef>,
@@ -2326,8 +2346,8 @@ public class GUnionTypeExtension(
  *
  * The wrapped [wrappedType] is accessible directly; use [GType.underlyingNamedType] to unwrap fully.
  */
-// https://graphql.github.io/graphql-spec/June2018/#sec-Wrapping-Types
-// https://graphql.github.io/graphql-spec/June2018/#sec-Types
+// https://spec.graphql.org/draft/#sec-Wrapping-Types
+// https://spec.graphql.org/draft/#sec-Types
 public sealed class GWrappingType(kind: Kind, public val wrappedType: GType, extensions: GNodeExtensionSet<GWrappingType>) :
 	GType(
 		extensions = extensions,

@@ -1,13 +1,13 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Values-of-Correct-Type
-internal object ValueValidityRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type
+internal class ValueValidityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onArgument(argument: GArgument, data: ValidationContext, visit: Visit) {
-		val argumentDefinition = data.relatedArgumentDefinition
+	override fun onArgument(argument: GArgument, visit: GValidationVisit) {
+		val argumentDefinition = context.relatedArgumentDefinition
 			?: return // Cannot validate unknown argument.
 
-		data.schema
+		context.schema
 			.validateValueForExecution(
 				argument.value,
 				type = null,
@@ -15,39 +15,39 @@ internal object ValueValidityRule : ValidationRule.Singleton() {
 				scalarLiteralCoercionOverride = ::attachedScalarLiteralCoercion,
 			)
 			.forEach { error ->
-				data.reportError(error)
+				context.reportError(error)
 			}
 
 		visit.skipChildren()
 	}
 
-	override fun onArgumentDefinition(definition: GArgumentDefinition, data: ValidationContext, visit: Visit) {
+	override fun onArgumentDefinition(definition: GArgumentDefinition, visit: GValidationVisit) {
 		val defaultValue = definition.defaultValue
 			?: return // Nothing to validate.
 
-		val type = data.relatedType
+		val type = context.relatedType
 			?: return // Cannot validate argument of unknown type.
 
-		data.schema
+		context.schema
 			.validateValueForExecution(defaultValue, type = type, typeRef = null, scalarLiteralCoercionOverride = ::attachedScalarLiteralCoercion)
 			.forEach { error ->
-				data.reportError(error)
+				context.reportError(error)
 			}
 
 		visit.skipChildren()
 	}
 
-	override fun onVariableDefinition(definition: GVariableDefinition, data: ValidationContext, visit: Visit) {
+	override fun onVariableDefinition(definition: GVariableDefinition, visit: GValidationVisit) {
 		val defaultValue = definition.defaultValue
 			?: return // Nothing to validate.
 
-		val type = data.relatedType
+		val type = context.relatedType
 			?: return // Cannot validate argument of unknown type.
 
-		data.schema
+		context.schema
 			.validateValueForExecution(defaultValue, type = type, typeRef = null, scalarLiteralCoercionOverride = ::attachedScalarLiteralCoercion)
 			.forEach { error ->
-				data.reportError(error)
+				context.reportError(error)
 			}
 
 		visit.skipChildren()

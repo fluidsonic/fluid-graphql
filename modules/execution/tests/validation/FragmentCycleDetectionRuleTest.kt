@@ -8,7 +8,7 @@ class FragmentCycleDetectionRuleTest {
 	@Test
 	fun testAcceptsNonCyclicFragmentReferences() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -36,7 +36,7 @@ class FragmentCycleDetectionRuleTest {
 	@Test
 	fun testRejectsCyclicFragmentReferences() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = listOf(
 				"""
 					Fragment 'nameFragment' cannot recursively reference itself through 'barkVolumeFragment'.

@@ -8,7 +8,7 @@ class FragmentDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testAcceptsUniqueFragmentNames() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -35,7 +35,7 @@ class FragmentDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testRejectsDuplicateFragmentNames() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain multiple fragments with the same name 'fragmentOne'.
@@ -77,7 +77,7 @@ class FragmentDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testReportsAllProblematicFragments() {
 		assertValidationRule(
-			rule = FragmentDefinitionNameExclusivityRule,
+			rule = ::FragmentDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 					The document must not contain multiple fragments with the same name 'fragmentOne'.

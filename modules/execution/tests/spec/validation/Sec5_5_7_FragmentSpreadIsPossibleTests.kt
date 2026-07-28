@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.FragmentSelectionPossibilityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.5.7 — Fragment Spread Is Possible
+// GraphQL Spec — Fragment Spread Is Possible
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Is-Possible
 class Sec5_5_7_FragmentSpreadIsPossibleTests {
 
 	@Test
 	fun testAcceptsSpreadOnSameObject() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...dogFrag } }
@@ -25,7 +26,7 @@ class Sec5_5_7_FragmentSpreadIsPossibleTests {
 	@Test
 	fun testAcceptsSpreadOnImplementedInterface() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{ pet { ...petFrag } }
@@ -42,7 +43,7 @@ class Sec5_5_7_FragmentSpreadIsPossibleTests {
 	@Test
 	fun testAcceptsObjectSpreadOnUnion() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{ catOrDog { ...dogFrag } }
@@ -60,7 +61,7 @@ class Sec5_5_7_FragmentSpreadIsPossibleTests {
 	@Test
 	fun testRejectsSpreadOnDifferentObject() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = listOf(
 				"""
 				Fragment 'catFrag' on 'Cat' will never match the unrelated type 'Dog'.
@@ -105,7 +106,7 @@ class Sec5_5_7_FragmentSpreadIsPossibleTests {
 	@Test
 	fun testAcceptsInlineFragmentOnSameObject() {
 		assertValidationRule(
-			rule = FragmentSelectionPossibilityRule,
+			rule = ::FragmentSelectionPossibilityRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ... on Dog { name } } }

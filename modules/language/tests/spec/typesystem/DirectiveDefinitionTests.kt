@@ -7,7 +7,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
-// GraphQL Spec §3.13 — Built-in Directives
+// GraphQL Spec — Built-in Directives
+// https://spec.graphql.org/draft/#sec-Type-System.Directives.Built-in-Directives
 class DirectiveDefinitionTests {
 
 	@Test

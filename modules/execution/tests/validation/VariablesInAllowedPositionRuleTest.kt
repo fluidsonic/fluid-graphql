@@ -28,7 +28,7 @@ class VariablesInAllowedPositionRuleTest {
 	@Test
 	fun testRejectsNullableVariableForOneOfInputObjectField() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = listOf(
 				"""
 					Variable "${'$'}a" is of type "Int" but must be non-nullable to be used for OneOf Input Object "Input".
@@ -50,7 +50,7 @@ class VariablesInAllowedPositionRuleTest {
 	@Test
 	fun testAcceptsNonNullVariableForOneOfInputObjectField() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = emptyList(),
 			document = "query someQuery(${'$'}a: Int!) { field(input: { a: ${'$'}a }) }",
 			schema = oneOfSchema,
@@ -62,7 +62,7 @@ class VariablesInAllowedPositionRuleTest {
 	@Test
 	fun testAcceptsNullableVariableForOrdinaryInputObjectField() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = emptyList(),
 			document = "query someQuery(${'$'}a: Int) { field(input: { a: ${'$'}a }) }",
 			schema = """

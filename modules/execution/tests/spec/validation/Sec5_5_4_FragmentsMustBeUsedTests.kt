@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.5.4 — Fragments Must Be Used
+// GraphQL Spec — Fragments Must Be Used
+// https://spec.graphql.org/draft/#sec-Fragments-Must-Be-Used
 class Sec5_5_4_FragmentsMustBeUsedTests {
 
 	@Test
 	fun testAcceptsUsedFragment() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...dogFields } }
@@ -27,7 +28,7 @@ class Sec5_5_4_FragmentsMustBeUsedTests {
 	@Test
 	fun testRejectsUnusedFragment() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = listOf(
 				"""
 				Fragment 'dogFields' is not used by any operation.
@@ -52,7 +53,7 @@ class Sec5_5_4_FragmentsMustBeUsedTests {
 	@Test
 	fun testAcceptsMultipleUsedFragments() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...fragA } cat { ...fragB } }
@@ -70,7 +71,7 @@ class Sec5_5_4_FragmentsMustBeUsedTests {
 	@Test
 	fun testRejectsMultipleUnusedFragments() {
 		assertValidationRule(
-			rule = FragmentDefinitionUsageRule,
+			rule = ::FragmentDefinitionUsageRule,
 			errors = listOf(
 				"""
 					Fragment 'fragA' is not used by any operation.

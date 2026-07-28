@@ -2,7 +2,7 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.fluidsonic.graphql/fluid-graphql?label=Maven%20Central)](https://search.maven.org/artifact/io.fluidsonic.graphql/fluid-graphql)
 [![Tests](https://github.com/fluidsonic/fluid-graphql/workflows/Tests/badge.svg)](https://github.com/fluidsonic/fluid-graphql/actions?workflow=Tests)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.3.20%20(JVM)-blue.svg)](https://github.com/JetBrains/kotlin/releases/v2.3.20)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10%20(JVM)-blue.svg)](https://github.com/JetBrains/kotlin/releases/v2.4.10)
 [![#fluid-libraries Slack Channel](https://img.shields.io/badge/slack-%23fluid--libraries-543951.svg?label=Slack)](https://kotlinlang.slack.com/messages/C7UDFSVT2/)
 
 A Kotlin/JVM GraphQL library for building schemas, executing queries, and parsing GraphQL documents.
@@ -14,7 +14,7 @@ Add the umbrella artifact (includes all modules) to your Gradle build:
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.fluidsonic.graphql:fluid-graphql:0.19.0")
+    implementation("io.fluidsonic.graphql:fluid-graphql:0.20.0")
 }
 ```
 
@@ -23,13 +23,13 @@ Or depend on individual modules:
 ```kotlin
 dependencies {
     // Core type system, parser, printer, AST
-    implementation("io.fluidsonic.graphql:fluid-graphql-language:0.19.0")
+    implementation("io.fluidsonic.graphql:fluid-graphql-language:0.20.0")
 
     // Kotlin DSL for building schemas and documents
-    implementation("io.fluidsonic.graphql:fluid-graphql-dsl:0.19.0")
+    implementation("io.fluidsonic.graphql:fluid-graphql-dsl:0.20.0")
 
     // Query execution engine and validation
-    implementation("io.fluidsonic.graphql:fluid-graphql-execution:0.19.0")
+    implementation("io.fluidsonic.graphql:fluid-graphql-execution:0.20.0")
 }
 ```
 
@@ -335,51 +335,114 @@ val executor = GExecutor.default(
 
 ## Custom Scalar Coercion
 
-Attach coercers directly on a `Scalar` definition using the three coercion hooks.
+Coercion belongs to the scalar type. `GScalarType` declares the four members a scalar's coercion is made of, mirroring `GraphQLScalarType` in graphql-js:
 
-### `coerceNodeInput` — inline literal values
+| Member | Signature | Called when |
+| --- | --- | --- |
+| `coerceOutputValue` | `(value: Any) -> Any` | a resolver returned a value of this scalar type |
+| `coerceInputValue` | `(value: Any) -> Any?` | a value arrives as a variable |
+| `coerceInputLiteral` | `((value: GValue) -> Any?)?` | a value is written inline in the document |
+| `valueToLiteral` | `(value: Any?) -> GValue?` | a Kotlin value has to be turned back into a literal |
 
-Called when the scalar value is provided inline in a query document (not as a variable):
+None of them ever receives `null`: nullability is resolved before coercion is reached. `coerceInputLiteral` is a nullable *property* rather than an overridable function, because "defines no literal coercion" and "coerces a literal to `null`" are different answers — when it is absent, the caller unwraps the literal generically and passes the result to `coerceInputValue` instead.
+
+The five built-in scalars override what each of them needs, and a custom scalar inherits the defaults: identity for the two value directions, `null` for the two literal ones. So a custom scalar with no coercion attached accepts and passes through anything.
+
+`GScalarType` is `sealed` and `GCustomScalarType` is `final`, so these four members are the contract a *caller* reads, not an extension point. You customise a scalar by **attaching a coercer**.
+
+### Attaching a coercer with the DSL
+
+Three functions are available inside a `Scalar { }` block, one per channel:
 
 ```kotlin
-val Date by type
+import io.fluidsonic.graphql.*
+import java.time.LocalDate
 
-Scalar(Date) {
-    coerceNodeInput { input ->
-        // input is the raw GValue AST node
-        when (input) {
-            is GStringValue -> LocalDate.parse(input.value)
-            else -> GError("Expected a date string").throwException()
+val schema = GraphQL.schema {
+    val Date by type
+
+    Query {
+        field("today" of !Date) {
+            resolve { LocalDate.of(2024, 1, 15) }
+        }
+        field("isLeapYear" of !Boolean) {
+            argument("date" of !Date)
+            resolve { (arguments["date"] as LocalDate).isLeapYear }
         }
     }
-}
-```
 
-### `coerceVariableInput` — variable values
+    Scalar(Date) {
+        description("An ISO-8601 date, for example 2024-01-15.")
 
-Called when the scalar value is provided via a query variable (already parsed from JSON):
+        // A value written inline in the document.
+        coerceInputLiteral { literal ->
+            when (literal) {
+                is GStringValue -> LocalDate.parse(literal.value)
+                else -> GError("Date must be written as a string.").throwException()
+            }
+        }
 
-```kotlin
-Scalar(Date) {
-    coerceVariableInput { input ->
-        // input is the raw value from the variables map (e.g. String from JSON)
-        LocalDate.parse(input as String)
+        // A value supplied as a variable, already parsed from JSON.
+        coerceInputValue { value ->
+            when (value) {
+                is String -> LocalDate.parse(value)
+                else -> GError("Date must be supplied as a string.").throwException()
+            }
+        }
+
+        // A value returned by a resolver.
+        coerceOutputValue { value -> value.toString() }
     }
 }
 ```
 
-### `coerceOutput` — serializing resolver results
+Four rules govern what an attached coercer may assume:
 
-Called when a resolver returns a value of this scalar type, converting it to a serializable form:
+- **Each channel is attached separately.** Registering one leaves the other two on the scalar's own coercion, which is a common source of asymmetry — a scalar that coerces literals but not variables behaves differently depending on how the client sends the value. Registering the same channel twice throws while the schema is being built.
+- **An attached coercer replaces the type's coercion — precedence, not composition.** If one is attached, the type's own coercion never runs. There is nothing to delegate back to and no `next()`.
+- **A coercer is a plain single-argument function.** No receiver, no context object. Report a rejection by throwing a `GErrorException` with a bare message — `GError("…").throwException()` — and add no path or location: the converter that called you supplies the field, argument or variable, which is context a coercer cannot know.
+- **The built-in scalars are out of reach.** The schema factory refuses any type definition named `Boolean`, `Float`, `ID`, `Int` or `String`, so `Boolean`/`Float`/`ID`/`Int`/`String` cannot be given a custom coercer. Define a distinctly named scalar instead.
+
+### Attaching a coercer to a hand-built node
+
+The DSL functions are sugar over node extensions. Six accessors expose them, one per node kind and channel:
+
+| Accessor | Node type | Coercer type |
+| --- | --- | --- |
+| `inputLiteralCoercer` | `GLeafType` (scalar or enum) | `GInputLiteralCoercer<GValue>` |
+| `inputValueCoercer` | `GLeafType` | `GInputValueCoercer<Any>` |
+| `outputValueCoercer` | `GLeafType` | `GOutputValueCoercer<Any>` |
+| `inputLiteralCoercer` | `GInputObjectType` | `GInputLiteralCoercer<Map<String, Any?>>` |
+| `inputValueCoercer` | `GInputObjectType` | `GInputValueCoercer<Map<String, Any?>>` |
+| `outputValueCoercer` | `GObjectType` | `GOutputValueCoercer<Map<String, Any?>>` |
+
+Each name exists twice: as a read-only `val` on the node type for reading a coercer back, and as a `var` on `GNodeExtensionSet.Builder` for attaching one.
 
 ```kotlin
-Scalar(Date) {
-    coerceOutput { input ->
-        // input is the value returned by a resolver
-        (input as LocalDate).toString()
-    }
-}
+val dateType = GCustomScalarType(
+    name = "Date",
+    extensions = GNodeExtensionSet {
+        inputLiteralCoercer = GInputLiteralCoercer { literal ->
+            when (literal) {
+                is GStringValue -> LocalDate.parse(literal.value)
+                else -> GError("Date must be written as a string.").throwException()
+            }
+        }
+        outputValueCoercer = GOutputValueCoercer { value -> value.toString() }
+    },
+)
+
+val attached: GInputLiteralCoercer<GValue>? = dateType.inputLiteralCoercer
 ```
+
+A coercer on an input object or an object type is invoked with the `Map<String, Any?>` of *already coerced* members — never with the raw `GObjectValue`. That is what the `Map` type arguments in the table above mean.
+
+### Where a coercion failure surfaces
+
+- A **literal** a coercer rejects is a *validation* error when the request goes through one of the `execute(documentSource = …)` overloads, so it aborts the request before execution begins. Through `execute(document = …)`, which does not validate, the same literal fails during execution and becomes an execution error instead.
+- A **variable** a coercer rejects is a request error: `serializeResult` omits the `"data"` key, and the error carries no `path`, because a variable is not a response field.
+- An **output** value a coercer rejects is an execution error at that field's path, and nullifies the nearest nullable ancestor.
+- A `GErrorException` from a coercer is never handed to a `GExceptionHandler` — it is already a GraphQL error, and the executor only fills in its `path` if the origin has one. A `CancellationException` is not either; it unwinds. Every other exception goes to the handler, and `GExceptionOrigin` tells it which channel threw.
 
 ## Executing Queries
 
@@ -431,6 +494,8 @@ val executor = GExecutor.default(
 
 ## Validation
 
+### Validating a document
+
 Validate a parsed document against a schema before executing it. Requires the `fluid-graphql-execution` module.
 
 ```kotlin
@@ -444,7 +509,64 @@ if (errors.isEmpty()) {
 }
 ```
 
-Validation covers the full GraphQL specification: field existence, argument types, fragment cycles, variable usage, directive locations, and more.
+30 rules run in a single traversal. Twenty-nine of them are what the specification requires, covering field and argument existence, argument and value types, fragment cycles and type conditions, variable definition and usage, directive locations and uniqueness, leaf and composite selections, field selection merging, and the `@oneOf` constraints. It is not the whole of the specification's *Validation* section — see [Deliberate divergences from graphql-js](#deliberate-divergences-from-graphql-js) for what is deliberately absent.
+
+The thirtieth, `MaxIntrospectionDepthRule`, is not a specification rule; it is in the default set because graphql-js puts it in `specifiedRules` too. `__Type.fields`, `interfaces`, `possibleTypes` and `inputFields` each lead back to `__Type`, so nesting any combination of them three deep beneath `__schema` or `__type` is rejected with `Maximum introspection depth exceeded` — one error per introspection root field. `ofType` and `args` are exempt at any depth, which is why the canonical `getIntrospectionQuery()` document — whose `TypeRef` fragment nests `ofType` nine deep — still validates with zero errors.
+
+Errors come back in document order. Validation stops after 100 errors and appends a final `Too many validation errors, error limit reached. Validation aborted.`, so the list is at most 101 long. The `validate(schema, rules, maxErrors)` overload moves that cap: `maxErrors = 5` yields at most six errors, `maxErrors = 0` yields the terminal error alone, and a negative value is an `IllegalArgumentException`.
+
+You usually do not need to call this yourself: the two `execute(documentSource = …)` overloads parse, validate and only then execute. `execute(document = …)` deliberately skips validation, so it is the overload to use when you have already validated.
+
+### Adding your own document rules
+
+The rule set is a seam. `GValidationRule` is a public functional interface producing a `GValidationVisitor`, `GValidationRule.specified` is the default set, and `document.validate(schema, rules)` runs exactly the rules passed to it — so you can add rules, or drop some.
+
+One opt-in rule ships with the library: `GValidationRule.noSchemaIntrospection`, a port of graphql-js' `NoSchemaIntrospectionCustomRule`. It is deliberately outside `specified`, as it is upstream.
+
+```kotlin
+val errors = document.validate(
+    schema = schema,
+    rules = GValidationRule.specified + GValidationRule.noSchemaIntrospection,
+)
+
+// "{ __schema { types { name } } }" now reports two errors — one per field whose type is an
+// introspection type — while "{ __typename }" still validates.
+```
+
+It reports rather than blocks: `GExecutor` validates with `GValidationRule.specified` alone, `execute(document = …)` skips validation entirely, and the executor resolves `__schema` and `__type` by name in either case. A deployment that must actually refuse introspection has to run this rule itself and reject the request before executing.
+
+### Validating a schema
+
+A schema that parses is not necessarily a legal schema. `GSchema.validate()` reports the specification violations it can find as data, and `GSchema.assertValid()` throws instead:
+
+```kotlin
+val schema = GSchema.parse(
+    """
+        type Query {
+            pet: Pet
+        }
+
+        interface Named {
+            name: String!
+        }
+
+        type Pet implements Named {
+            id: ID!
+        }
+    """.trimIndent()
+).valueOrThrow()
+
+val errors: List<GError> = schema.validate()
+// [Interface field Named.name expected but Pet does not provide it.]
+
+schema.assertValid()  // throws GErrorException carrying exactly those errors
+```
+
+The rules that ship: a missing query root operation type, a root operation type that does not name an object type, a type that defines no member at all, a type that does not provide a field of an interface it declares, a type that fails to declare an interface implied by one it does declare, an implementing field typed incompatibly with the interface field or disagreeing with it about arguments, and the two `@oneOf` input-field rules. A `GSchema` is immutable, so the answer is computed once and every later call returns the same list.
+
+This is still a subset of what graphql-js checks — reserved `__` names outside type names, input/output type positions, union member validity, interface declaration hygiene, required-input-field cycles, and `@deprecated` on required arguments go unreported. The KDoc of `GSchema.validate()` enumerates the gap.
+
+Structural problems never reach either function — a duplicate or reserved type name makes schema construction throw, so no such schema exists to be validated.
 
 ## Parsing and Printing
 
@@ -463,9 +585,64 @@ val schemaResult: GResult<GDocument> = GDocument.parse("""
 """.trimIndent())
 ```
 
-### Printing (serializing back to GraphQL SDL / query string)
+### Building a schema from SDL
 
-Every `GNode` can be serialized back to a GraphQL string via `GNode.print(node)` or simply `toString()`:
+`GSchema.parse` parses SDL and resolves it into a schema in one step:
+
+```kotlin
+val schema: GSchema = GSchema.parse(
+    """
+        type Query {
+            hello: String!
+        }
+    """.trimIndent()
+).valueOrThrow()
+```
+
+Only *parse* errors travel in the `GResult`. A document that parses but cannot become a schema throws a `GErrorException`, because it is a programming error rather than something a client caused. Two things trigger that:
+
+- two type definitions sharing a name, and
+- a type definition carrying a reserved name — one of the five built-in scalars, or any name beginning with `__`.
+
+`GLanguage.isReservedTypeName(name)` answers the second question ahead of time, which is what you want when building a schema from names you do not control:
+
+```kotlin
+GLanguage.isReservedTypeName("Int")     // true — built-in scalar
+GLanguage.isReservedTypeName("__Type")  // true — reserved for introspection
+GLanguage.isReservedTypeName("User")    // false
+```
+
+#### Type system extensions
+
+`extend type`, `extend interface`, `extend union`, `extend enum`, `extend input`, `extend scalar` and `extend schema` are merged into the schema:
+
+```kotlin
+val schema = GSchema.parse(
+    """
+        type Query {
+            hello: String!
+        }
+
+        extend type Query {
+            goodbye: String!
+        }
+    """.trimIndent()
+).valueOrThrow()
+
+println(printSchema(schema))
+// type Query {
+//   hello: String!
+//   goodbye: String!
+// }
+```
+
+Members accumulate in document order, two extensions of the same target both apply, and a member that collides with an existing one replaces it in place — so an extended definition keeps its original member order and genuinely new members append. An extension whose target the document does not define, or which targets a built-in scalar, or whose kind does not match the target's, is silently ignored rather than reported.
+
+`GSchema.document` keeps the unmerged definitions *and* the extension nodes, so it is not the place to read the merged result from — print the schema instead.
+
+### Printing a document
+
+Every `GNode` can be serialized back to a GraphQL string via `GNode.print(node)` or simply `toString()`. This printer is lossless: it prints the node as written.
 
 ```kotlin
 val document = GDocument.parse("query { hello }").valueOrThrow()
@@ -477,6 +654,32 @@ println(document.toString())
 // Custom indentation
 println(GNode.print(document, indent = "    "))
 ```
+
+### Printing a schema
+
+`printSchema(schema)` and `printType(type)` print a resolved `GSchema`, byte for byte what graphql-js's `printSchema()` and `printType()` produce for the same schema:
+
+```kotlin
+val schema = GraphQL.schema {
+    Query {
+        field("hello" of !String)
+    }
+}
+
+println(printSchema(schema))
+// type Query {
+//   hello: String!
+// }
+
+println(printType(schema.queryType!!))
+// type Query {
+//   hello: String!
+// }
+```
+
+This is the schema's *public shape*, not a copy of the document it was built from, and the difference is deliberate. `printSchema` merges type extensions, omits the built-in scalars, the introspection types and the five specified directive definitions, and drops every applied directive except `@deprecated`, `@oneOf` and `@specifiedBy` — a custom `@auth` on a type simply does not appear. It emits directive definitions before types regardless of document order, prints every description as a block string, and writes a `schema { … }` block only when the schema carries a description or a root operation type is named something other than `Query`, `Mutation` or `Subscription`. The result has no trailing line break.
+
+`GSchema.toString()` routes to `printSchema`, so it filters in exactly those ways — but it passes `indent = "\t"`, so its output is tab-indented rather than the two spaces `printSchema(schema)` and upstream emit. Use `printSchema(schema)` when the exact bytes matter. `printType` is the exception that prints whatever it is handed, built-in scalars and introspection types included.
 
 ## Error Handling
 
@@ -561,7 +764,17 @@ val executor = GExecutor.default(
 )
 ```
 
-The handler receives the exception via its `GExceptionHandlerContext` receiver, which also provides the `GExceptionOrigin` indicating whether the exception came from a field resolver, output coercer, input coercer, or root resolver.
+The handler receives the exception via its `GExceptionHandlerContext` receiver, which also provides the `GExceptionOrigin` saying where it came from. `GExceptionOrigin` is a sealed interface with five implementations — one per place that runs caller-supplied code, so the two input channels are distinguished:
+
+| Origin | The exception came from |
+| --- | --- |
+| `GExceptionOrigin.FieldResolver` | a `GFieldResolver` — including a list value it handed back that fails while being iterated, such as a `Sequence` whose body throws part-way |
+| `GExceptionOrigin.RootResolver` | a `GRootResolver` |
+| `GExceptionOrigin.InputLiteralCoercer` | a `GInputLiteralCoercer` — a value written inline in the document |
+| `GExceptionOrigin.InputValueCoercer` | a `GInputValueCoercer` — a value supplied as a variable |
+| `GExceptionOrigin.OutputValueCoercer` | a `GOutputValueCoercer` — a value returned by a resolver |
+
+Each carries the `context` that was active and the offending `resolver` or `coercer`. `origin.path` is *not* always a response path: `InputValueCoercer` names the variable there, because a variable failure has no response field to point at. For a list value that fails while being iterated it is the position being completed, so it may end in a list index rather than the field's own name.
 
 Note: `GErrorException` (thrown via `GError.throwException()`) is never passed to the exception handler — it is always treated as a GraphQL error automatically.
 
@@ -672,7 +885,11 @@ val doc = GraphQL.document {
         }
     }
 }
+```
 
+> **Subscriptions cannot be executed.** The builder and the parser accept a subscription operation, and validation checks it, but `GExecutor` answers one with the request error `Subscription operations are not yet supported.` and executes nothing. The document below is therefore only useful for building, printing or validating — never for executing. Subscription support is [deferred beyond 1.0](#deferred-beyond-10) on purpose.
+
+```kotlin
 GraphQL.document {
     subscription("OnMessage") {
         "messageAdded" {
@@ -726,10 +943,14 @@ io.fluidsonic.graphql
 
   fluid-graphql-language
     - GNode, GDocument, GSchema (AST model)
-    - GDocument.parse(), GNode.print()
+    - GDocument.parse(), GSchema.parse(), GNode.print()
+    - printSchema(), printType()
+    - GSchema.validate(), GSchema.assertValid()
+    - GScalarType and its four coercion members
+    - GLanguage (name predicates, built-in directives)
     - GResult, GError, GErrorException
     - GNodeExtensionKey, GNodeExtensionSet
-    - Visitor, NodeWalker (AST traversal)
+    - Visitor, NodeWalker (AST traversal; @InternalGraphqlApi)
 
         ^
         |
@@ -744,11 +965,76 @@ io.fluidsonic.graphql
   fluid-graphql-execution
     - GExecutor.default()
     - GDocument.validate()
+    - the document rule seam: GValidationRule (with .specified and
+      .noSchemaIntrospection, plus a named handle per rule) and
+      GValidationVisitor — see "Adding your own document rules"
     - GFieldResolver, GRootResolver
-    - GOutputCoercer, GNodeInputCoercer, GVariableInputCoercer
-    - GExceptionHandler
+    - GInputLiteralCoercer, GInputValueCoercer, GOutputValueCoercer
+    - inputLiteralCoercer / inputValueCoercer / outputValueCoercer accessors
+    - GExceptionHandler, GExceptionOrigin
     - GExecutorContextExtensionKey, GExecutorContextExtensionSet
+    - resolve { }, coerceInputLiteral { }, coerceInputValue { },
+      coerceOutputValue { } and typed Object<T> — DSL extensions,
+      so they additionally need fluid-graphql-dsl on the compile path
 ```
+
+`fluid-graphql-execution` depends on `fluid-graphql-dsl` as an `implementation` dependency, not an `api` one: everything except the DSL bridge listed above works on `GSchema` and the AST alone, so a consumer that only parses, validates and executes never sees the DSL. Depend on both modules, or on the umbrella `fluid-graphql` artifact, if you want the DSL bridge.
+
+## Target Specification Revision
+
+fluid-graphql implements the GraphQL specification **Working Draft** at <https://spec.graphql.org/draft/>, and every citation in the sources and tests uses that base.
+
+The nearest ratified release the implemented feature set corresponds to is [September 2025](https://spec.graphql.org/September2025/) — the first one containing `@oneOf` and `__Type.isOneOf`, both of which fluid implements. October 2021 does not have them.
+
+Wherever the specification leaves a decision open, **graphql-js 17.0.2** is the tiebreaker, and every behavioural claim about it in this repository has been established by executing it rather than by reading it. fluid-graphql is an intentional close port: a divergence is treated as a defect to fix unless it is listed below.
+
+## Deliberate Divergences from graphql-js
+
+Each of these is a decision, not an oversight. Differences that are *not* decisions are listed separately under [Known differences not yet reconciled](#known-differences-not-yet-reconciled); anything differing from graphql-js 17.0.2 that appears in neither place is a bug worth reporting.
+
+| Divergence | Why |
+| --- | --- |
+| **No type parameters on `GScalarType`.** Upstream has `GraphQLScalarType<TInternal = unknown, TExternal = TInternal>`. | Forced. Kotlin has no default type arguments ([KT-4188](https://youtrack.jetbrains.com/issue/KT-4188)), so porting the signature would make every mention of `GScalarType` spell out both arguments. Coercion is typed `Any`/`Any?` instead. |
+| **Built-in scalars are per-schema instances, compared by name and runtime class.** Upstream's are process-wide singletons compared by reference. | A coercer attaches to a *node* through its `GNodeExtensionSet`, so one shared `GIntType` would carry one schema's coercer into every other schema in the process. Reference identity is therefore not stable, and `equals` cannot use it. |
+| **A reserved or duplicate type name throws while the schema is being constructed.** Upstream accepts `ID` and `__Foo` as type names and reports the latter from `validateSchema()`. Four further structural problems throw from the same place and are **not** divergences: a type reference naming no definition, an `extend` naming a type nothing defines or one of a different kind, two directive definitions of the same name, and more than one `schema { … }` definition. graphql-js's `buildSchema` refuses all of them identically, with the same messages — down to `Must provide only one schema definition.` | A schema that redefines a built-in scalar or shadows an introspection type has no correct interpretation, and before 0.19.0 a `scalar Int` was accepted and then silently discarded. Failing at construction makes it impossible to hold such a schema at all. `GLanguage.isReservedTypeName` exists so a caller can ask instead of catching. A dangling reference has no escape hatch upstream either — `assumeValid: true` only changes the message to `Unknown type: "Missing".` — while an orphan `extend` is one it *does* silently drop; fluid ships no such option, so it always reports. All five checks report **every** occurrence into one list and throw together, in the order the document writes them — so `type Foo { a: Int } type Foo { b: Missing }` reports the duplicate name and then the dangling reference inside that very definition, exactly as upstream's single `validateSDL` traversal does. |
+| **Unknown directives, invalid directive locations, repeated non-repeatable directives and unknown directive arguments are checked while validating a *document*, not while building a schema.** Upstream checks all four in `validateSDL`, which is `buildSchema`'s first step, so `GSchema` construction here accepts SDL that `buildSchema` rejects: `type Query @skip { a: String }` builds. Such a problem surfaces when a document is validated or executed against the schema instead — including when the SDL document itself is validated, which `document.validate(schema)` does. | Layering. All four rules exist — `DirectiveExistenceRule`, `DirectiveLocationValidityRule`, `DirectiveExclusivityRule`, `ArgumentExistenceRule` — but they live in the `execution` module, which depends on `language`, where the `GSchema` factory lives. Calling them from the factory would invert the module dependency. They also carry fluid's established single-quote wording (`Unknown directive '@onObject'.` against upstream's `Unknown directive "@onObject".`), which hundreds of fixtures pin, so re-homing them would mean re-wording them too. |
+| **`@oneOf` is read *after* type extensions are merged,** so `extend input Foo @oneOf` makes `Foo` a OneOf Input Object and its fields are held to the `@oneOf` constraints. Upstream's `isOneOf: isOneOf(astNode)` reads the definition node alone and silently ignores the directive an extension applies: `input Foo { a: Int! b: Int } extend input Foo @oneOf` builds with `isOneOf === false` and `validateSchema` reports nothing. | The specification says `@oneOf` "is used to indicate that an Input Object is a OneOf Input Object", and its grammar admits `Directives` on an input object extension, whose stated purpose is to "represent an input object type which has been extended from some previous input object type" — so the extended type is the one carrying the extension's directives. fluid's reading is the spec-faithful one here and upstream's is the divergence. Reverting it would silently accept a `@oneOf` input object with two non-null fields, which no value can satisfy. |
+| **A required argument or input field is refused for *carrying* `@deprecated`, not for having a non-null `deprecationReason`** — likewise an implementation field deprecating an interface field that is not. Observable only when a document redefines `@deprecated` with a nullable `reason` and writes `@deprecated(reason: null)`: fluid honours the document's own definition and reports the rule, where upstream coerces the directive against the *built-in* `reason: String!` regardless and throws `Argument "@deprecated(reason:)" has invalid value: Expected value of non-null type "String!" not to be null.` while building the schema. For a bare `@deprecated` the two agree, because upstream's built-in `reason` defaults to `"No longer supported"`. | A document that redefines `@deprecated` has redefined it; validating its uses against a definition it replaced is upstream reading a directive it was told not to use. Gating on presence also keeps the rule independent of how `reason` happens to default, so it cannot be silently switched off by a redefinition that makes `reason` nullable. |
+| **`ID` refuses an integral `Double` outside `Long`'s range.** Upstream answers `"1e+30"` for `1e30`. | `toLong()` saturates at `Long.MAX_VALUE`, which would silently produce a *different* identifier. Reaching upstream's answer needs a JavaScript number formatter — Kotlin spells the value `"1.0E30"` — and an identifier two systems spell differently is worse than one that is refused. |
+| **Out-of-range numeric literals are syntax errors,** so `1e400` and `99999999999999999999` fail at parse time. Upstream keeps a numeric literal's text as a string and decides during coercion: it *rejects* the out-of-range `Int` there, but *accepts* `1e400` as a `Float` and coerces it to `Infinity`. | Structural. `GFloatValue` holds a Kotlin `Double` and checks `isFinite()` in its `init`; `GIntValue` holds an `Int`. Such a value cannot be represented in this AST at all, so it can never reach coercion — and emitting `Infinity` into a JSON response is not a behaviour worth reproducing. |
+| **Upstream's `Expected value of type "X", but encountered error "…"; found: …` wrapper is ported in validation but not in execution.** The wrapper's case is a coercer that throws something other than a `GErrorException`: validation reports `Expected value of type "Throwing", but encountered error "coercer blew up"; found: 1.`, while execution hands the throwable to the `GExceptionHandler` and reports whatever `GError` that returns — nothing of the wrapper's shape. A value the coercer *rejects* rather than throws over is execution's own phrasing instead: `String value is not valid for argument 'arg' with type 'Int' (Int cannot represent non-integer value: "nope").` | Validation messages are compared against upstream's suite verbatim, so the wrapper is reproduced there. Execution must not wrap a throwable, or it would take it away from the consumer's handler. Its phrasing for a rejected value names the argument, variable or field the value was written for — which is more useful in a response — and changing it would break every consumer matching on it. |
+| **Validation attaches a location to a coercer's error; upstream attaches none.** | Upstream rethrows a `GraphQLError` from a coercer as-is, so whether the client learns where the value was written depends on which kind of error the coercer happened to throw. An error whose location depends on who raised it is worse than one that always has it. Everything else about the error — including its `extensions` — is kept whole. |
+| **An execution error a `GExceptionHandler` produced carries no `locations`.** A resolver, coercer or list iteration that throws anything other than a `GErrorException` has its throwable handed to the handler, and the `GError` that comes back is reported as it stands — only a missing `path` is filled in, nothing is added (`DefaultExecutorContext.withExceptionHandler`, `modules/execution/sources/execution/DefaultExecutorContext.kt:45`). A handler answering `GError(message = "handled: …")` therefore yields exactly `message` and `path`: `handled: boom mid-iteration` at `["throwingSequence"]`. Upstream constructs the error itself and attaches the throwing field's location. | The error is the handler's: fluid delegates it entirely, and editing it afterwards to insert a location the handler chose not to put there takes that decision back. It would also split fluid against itself, because a list value that fails while being iterated is reported from the position being completed rather than from a field node — so the location would be present for a resolver throw and absent for a `Sequence` that throws part-way. Being uniformly location-free is worth more than matching upstream on one of the two. |
+| **With no `GExceptionHandler` configured the throwable escapes `execute()`.** fluid ships no default handler — the path is `exceptionHandler ?: throw exception` (`modules/execution/sources/execution/DefaultExecutorContext.kt:46`) — so a resolver, coercer or list-iteration throw propagates out of `GExecutor.execute` instead of becoming an execution error that nulls the position. `ListIterationFailureTests.testThrowingSequenceWithoutAHandlerEscapes` pins it: without a handler, `execute("{ throwingSequence }")` fails with the very exception the sequence threw. Upstream has no handler seam to delegate to and always converts. See [Exception Handling](#exception-handling). | Any default would be a guess at policy fluid cannot make for a caller: converting an arbitrary exception puts whatever its `message` says in front of the client, while converting it to a generic error hides an incident from the server's own reporting. Propagating leaves the choice with the one party that knows which it wants, and `GErrorException` already covers reporting a *deliberate* error with no handler installed at all. |
+| **A subscription operation is answered with a request error rather than executed.** | See [Deferred beyond 1.0](#deferred-beyond-10). |
+| **Input-object fields are modelled as `GArgument`/`GArgumentDefinition`.** The specification and upstream call them fields. | Historical, and load-bearing across the AST, DSL and validation rules. Error messages still say "field", so the naming is visible only in the API. |
+| **The parser always accepts fragment variable definitions** — `fragment f($a: Int) on Query { … }` — which no ratified specification has. Upstream parses them only behind `experimentalFragmentArguments: true` and rejects them by default. | Fragments are treated as variable-defining scopes throughout, including by the variable-uniqueness and variable-type validation rules, so there is nothing to gate: rejecting the syntax would mean removing support rather than hiding it behind a flag. |
+| **A `Map` returned for a list field is refused rather than iterated.** fluid reports `Expected Iterable, but did not find one for field "Query.mapForList".` and nulls the field. Upstream iterates a JavaScript `Map` into its `[key, value]` entries and fails per entry instead — `String cannot represent value: ["a", "b"]` at path `['mapForList', 0]`, leaving the list as `[null]`. | A Kotlin `Map` is not an `Iterable`, and inventing a list of two-element entries from one would mean guessing at something no Kotlin resolver could sensibly have meant. Every other iterable shape — `Iterable`, `Sequence` and every array type, signed and unsigned — is recognised as a list, so the refusal is narrow. |
+| **`serializeResult` puts `data` before `errors`;** upstream emits `errors` first. | Non-normative: the specification says only, in a Note, that when `errors` is present "it may be helpful for it to appear first when serialized". The order predates 1.0, and consumers pinning serialized output would break for no gain. |
+| **An abandoned traversal restores its `VisitorContext`,** on both the single-visitor and the parallel path: every node entered is left again when a visitor aborts or an exception unwinds the traversal. Upstream never unwinds its `TypeInfo` — returning `BREAK` two levels deep from `visitWithTypeInfo` leaves it reporting `parentType=Inner` after `visit()` has returned, permanently. | A `VisitorContext` here is genuinely reused: one validation context spans a whole document validation across every rule, and `contextualize(context)` hands a traversal a context the caller owns. Leaving it advanced would silently corrupt every later read of it, so the restore is the coordinator's job — `afterChildren` blocks are still dropped on abandonment, which keeps that contract and this one on separate channels. Upstream gets away with it because a `TypeInfo` is conventionally single-use per visit. |
+| **Every validation walk that follows a fragment spread runs off an explicit work list, so a long fragment chain is validated instead of overflowing the stack.** Seven such functions used to recurse — in `MaxIntrospectionDepthRule`, `FragmentCycleDetectionRule`, `FragmentDefinitionUsageRule`, `SubscriptionRootFieldExclusivityRule`, `collectVariableRefs` (which backs both variable rules) and twice in `SelectionUnambiguityRule`. Upstream keeps the recursion and gives out earlier: measured against graphql@17.0.2, a 2,000-fragment chain of 73,811 characters makes `MaxIntrospectionDepthRule` on its own — and the whole `specifiedRules` set — throw `RangeError: Maximum call stack size exceeded`, where a 1,000-fragment chain still validates. This is fluid being safer than upstream rather than laxer. | A chain of N fragments each spreading the next has a *parse* nesting of 1, so `GDocument.parse` accepts it however long it is and the recursion was bounded by the thread stack rather than by anything the parser enforces. A `StackOverflowError` is an `Error`, so it escaped `GDocument.validate` past `collectingErrors` and past any `catch (e: Exception)` a server had wrapped the call in — a function documented to *return* violations instead killed the request. `ValidatorFragmentChainDepthTest` now drives these walks over chains up to 20,000 fragments long. Not all recursion is gone, deliberately: `SelectionUnambiguityRule`'s field-map comparison recurses per selection-set *level*, which the parser does bound, and input-object cycle reporting (`modules/language/sources/model/SchemaValidationInputObjectCycles.kt:139`) stays recursive because graphql-js's `reportCycleRecursive` overflows on the same input at the same order of magnitude — parity there, not a ceiling fluid has on its own. |
+
+### Deliberately not shipped
+
+- **General query depth, complexity, cost and alias limiting.** These are deployment policy, not specification rules — the right ceiling depends on the schema and on the traffic — and upstream does not ship them either. *Introspection* depth is the one exception, because upstream makes it one: `MaxIntrospectionDepthRule` is in the default set (see [Validating a document](#validating-a-document)). For everything else the answer is the public rule seam — implement `GValidationRule` and pass it to `document.validate(schema, rules)`. `GDocument.parse(source, maxTokens = …)` bounds document size; note the executor's `documentSource` overloads never pass `maxTokens`, so requests through `GExecutor` are uncapped, and parsing is recursive: cap untrusted input yourself.
+- **`@defer` and `@stream`.** Correctly absent: neither directive is in the ratified specification or the current Working Draft, and upstream excludes both from `specifiedDirectives`. Upstream *does* ship four defer/stream rules in `specifiedRules` (`DeferStreamDirectiveOnRootFieldRule`, `DeferStreamDirectiveOnValidOperationsRule`, `DeferStreamDirectiveLabelRule`, `StreamDirectiveOnListFieldRule`); those have nothing to validate here.
+
+### Known differences not yet reconciled
+
+Measured against graphql-js 17.0.2 and not defended as decisions — these are open, and none is a behavioural difference a document's *validity* turns on. Reported here so the register above can be read as exhaustive.
+
+- **`FragmentCycleDetectionRule` reports cycles in a different order.** For a document whose cycles are reached through nested selection sets, fluid reports `FA`/`FA2` before `F1`/`FB` where upstream reports `F1`/`FB` first. The set of cycles found is identical; only the sequence differs.
+- **`SubscriptionRootFieldExclusivityRule` merges two upstream errors into one.** Where a subscription reaches an introspection field through a fragment, upstream reports two separate violations and fluid reports one message carrying both — with more nodes attached than upstream's.
+- **Validating a long fragment chain is far slower than upstream.** Measured at a 3,000-fragment chain under the default rule set: fluid ≈22.8 s against graphql-js ≈0.53 s. The cost is `SelectionUnambiguityRule`'s quadratic pair memoisation, which is upstream's algorithm too — fluid's constant factor is simply much worse. Validation completes rather than overflowing, which the work-list conversion above is what secured, so this is throughput and not a limit.
+
+### Deferred beyond 1.0
+
+Present upstream, intentionally not in 1.0:
+
+- **Subscriptions.** The specification's *Subscribe* algorithm terminates at a source-stream abstraction that has to be carried over a transport, and choosing that transport is not a decision this library should own. 1.0 says so rather than implying support; the executor answers a subscription operation with the request error `Subscription operations are not yet supported.`
+- **`getIntrospectionQuery`, `introspectionFromSchema`, `buildClientSchema`.** Introspection itself is fully implemented and executable — what is missing is the client-side round trip from an introspection *result* back to a `GSchema`.
+- **A public `astFromValue`.** `GScalarType.valueToLiteral` covers the per-scalar step, but nothing public walks a wrapped type to turn an arbitrary Kotlin value into a literal.
+- **`separateOperations`, `lexicographicSortSchema`, `stripIgnoredCharacters`, `findBreakingChanges`.** Tooling utilities with no bearing on serving a request.
 
 ## License
 

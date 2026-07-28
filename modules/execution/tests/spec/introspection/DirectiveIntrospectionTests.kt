@@ -12,7 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §4.6 — Directive Introspection
+// GraphQL Spec — The __Directive Type
+// https://spec.graphql.org/draft/#sec-The-__Directive-Type
 class DirectiveIntrospectionTests {
 
 	@Test

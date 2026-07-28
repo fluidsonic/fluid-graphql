@@ -8,7 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 
-// GraphQL Spec §3.11-3.12 — Wrapping Types
+// GraphQL Spec — Wrapping Types
+// https://spec.graphql.org/draft/#sec-Wrapping-Types
 class WrappingTypeTests {
 
 	@Test

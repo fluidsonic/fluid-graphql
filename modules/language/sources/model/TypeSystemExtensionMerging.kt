@@ -8,9 +8,10 @@ package io.fluidsonic.graphql
  * same name as an existing one it replaces that member *in place*, so the extended definition keeps its
  * original member order. Two extensions of the same definition both apply.
  *
- * An extension of a definition that this document does not contain — including an extension of a built-in
- * scalar — is silently ignored, as is an extension whose kind does not match the extended definition's kind.
- * Reporting those as errors is the job of SDL validation, not of schema assembly.
+ * An extension of a definition that [typeDefinitions] does not contain — including an extension of a built-in
+ * scalar — is dropped, as is an extension whose kind does not match the extended definition's kind. Reporting
+ * those is [validateTypeExtensionTargets]'s job, which the [GSchema] factory runs alongside this: no schema is
+ * built from a document that contains one, so nothing observes the drop.
  */
 internal fun mergeTypeExtensions(typeDefinitions: List<GNamedType>, typeExtensions: List<GTypeExtension>): List<GNamedType> {
 	if (typeExtensions.isEmpty()) {

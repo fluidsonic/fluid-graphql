@@ -12,7 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
-// GraphQL Spec §2.11 — Variables
+// GraphQL Spec — Variables
+// https://spec.graphql.org/draft/#sec-Language.Variables
 class VariableTests {
 
 	@Test

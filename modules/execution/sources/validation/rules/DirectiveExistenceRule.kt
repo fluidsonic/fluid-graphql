@@ -1,14 +1,14 @@
 package io.fluidsonic.graphql
 
-internal object DirectiveExistenceRule : ValidationRule.Singleton() {
+internal class DirectiveExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onDirective(directive: GDirective, data: ValidationContext, visit: Visit) {
-		val definition = data.relatedDirectiveDefinition
+	override fun onDirective(directive: GDirective, visit: GValidationVisit) {
+		val definition = context.relatedDirectiveDefinition
 		if (definition !== null) {
 			return // Exists.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "Unknown directive '@${directive.name}'.",
 			nodes = listOf(directive.nameNode),
 		)

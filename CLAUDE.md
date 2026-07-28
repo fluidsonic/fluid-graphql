@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**fluid-graphql** is a Kotlin/JVM GraphQL library (package: `io.fluidsonic.graphql`). Version 0.19.0.
+**fluid-graphql** is a Kotlin/JVM GraphQL library (package: `io.fluidsonic.graphql`). Version 0.20.0.
 
 ## Build Commands
 
@@ -17,6 +17,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ./gradlew ktlintFormat       # Auto-format all Kotlin sources (import order, trailing commas, etc.)
 ./gradlew ktlintCheck detekt # Lint + static analysis without running tests
 ```
+
+**Publishing is the user's, never Claude's.** Do not run `publishToMavenLocal`, `publish`, or any other
+publishing task, and do not offer to — publishing requires a GPG signatory the agent sandbox cannot provide,
+and the decision to publish is the user's alone. Downstream verification of a published artifact is theirs too.
 
 Linting: ktlint owns formatting/style (configured via `.editorconfig`), detekt owns
 complexity/smell/bug rules (`config/detekt/detekt.yml`, with per-module

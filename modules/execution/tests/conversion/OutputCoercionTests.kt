@@ -199,8 +199,8 @@ class OutputCoercionTests {
 		val executor = GExecutor.default(schema = schema)
 		val result = executor.serializeResult(executor.execute("""{ value }"""))
 
-		// A non-null field resolving to null is a field error that nullifies the root: the "data" key
-		// stays present and is null. https://spec.graphql.org/draft/#sec-Handling-Field-Errors
+		// A non-null field resolving to null is an execution error that nullifies the root: the "data" key
+		// stays present and is null. https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
 		assertTrue(result.containsKey("data"), "expected the 'data' key to be present but got: $result")
 		assertNull(result["data"])
 

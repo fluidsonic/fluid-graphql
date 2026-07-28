@@ -8,7 +8,7 @@ class FragmentTypeConditionExistenceRuleTest {
 	@Test
 	fun testAcceptsInlineFragmentOnExistingType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionExistenceRule,
+			rule = ::FragmentTypeConditionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|fragment inlineFragment on Dog {
@@ -33,7 +33,7 @@ class FragmentTypeConditionExistenceRuleTest {
 	@Test
 	fun testAcceptsFragmentsDefinitionOnExistingType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionExistenceRule,
+			rule = ::FragmentTypeConditionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|fragment correctType on Dog {
@@ -50,7 +50,7 @@ class FragmentTypeConditionExistenceRuleTest {
 	@Test
 	fun testRejectsInlineFragmentOnNonexistentType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionExistenceRule,
+			rule = ::FragmentTypeConditionExistenceRule,
 			errors = listOf(
 				"""
 					A fragment spread must be specified on a type that exist in the schema.
@@ -79,7 +79,7 @@ class FragmentTypeConditionExistenceRuleTest {
 	@Test
 	fun testRejectsFragmentDefinitionOnNonexistentType() {
 		assertValidationRule(
-			rule = FragmentTypeConditionExistenceRule,
+			rule = ::FragmentTypeConditionExistenceRule,
 			errors = listOf(
 				"""
 					A fragment must be specified on a type that exist in the schema.

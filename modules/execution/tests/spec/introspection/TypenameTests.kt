@@ -12,7 +12,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// GraphQL Spec §4 — Meta-fields: __typename
+// GraphQL Spec — Type Name Introspection
+// https://spec.graphql.org/draft/#sec-Type-Name-Introspection
 class TypenameTests {
 
 	@Test

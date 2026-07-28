@@ -8,7 +8,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsExistingFieldInFieldSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ id }
@@ -20,7 +20,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsExistingFieldInNestedFieldSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ object { id } }
@@ -35,7 +35,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsExistingFieldInInlineFragmentSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -51,7 +51,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsExistingFieldInFragmentSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -67,7 +67,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsSchemaIntrospectionField() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -81,7 +81,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsTypeIntrospectionField() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -95,7 +95,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsTypenameIntrospectionField() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -113,7 +113,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsNonexistentFieldInFieldSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'foo' on type 'Query'.
@@ -133,7 +133,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsNonexistentFieldInInlineFragmentSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'foo' on type 'Query'.
@@ -159,7 +159,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsNonexistentFieldInFragmentSelection() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'foo' on type 'Query'.
@@ -184,7 +184,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsSchemaIntrospectionInWrongLocation() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field '__schema' on type 'Object'.
@@ -207,7 +207,7 @@ class FieldSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsTypeIntrospectionInWrongLocation() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field '__type' on type 'Object'.

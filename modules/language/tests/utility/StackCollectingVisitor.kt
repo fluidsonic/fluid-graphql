@@ -46,15 +46,24 @@ import io.fluidsonic.graphql.GVariableRef
 import io.fluidsonic.graphql.Visit
 import io.fluidsonic.graphql.Visitor
 
+/** The identity of the node a traversal was started at — every other identity extends it. */
+private const val rootIdentity = "root"
+
 internal class StackCollectingVisitor(
 	private val suffix: String = "",
 	val target: Target = Target(),
 	val skipsChildrenInNode: (node: GNode) -> Boolean = { false },
 	val abortsInNode: (node: GNode) -> Boolean = { false },
-) : Visitor.Typed<Unit, StackCollectingVisitor.Data>() {
+) : Visitor.Typed<StackCollectingVisitor.Data>() {
+
+	// This visitor's own chain of open ancestors, innermost last. `target.currentStack` cannot serve here: it is
+	// shared by every visitor of a parallel traversal, so its top is whichever visitor entered a node last rather
+	// than this visitor's parent.
+	private val openAncestors = mutableListOf<OpenNode>()
 
 	private fun on(node: GNode, name: String, data: Data, visit: Visit) {
-		val entry = Target.Entry(label = "$name$suffix($data)", suffix = suffix)
+		val nodeIdentity = openAncestors.lastOrNull()?.identityOfChild(node) ?: rootIdentity
+		val entry = Target.Entry(label = "$name$suffix($data)", nodeIdentity = nodeIdentity, suffix = suffix)
 		target.currentStack += entry
 		target.stacks += target.currentStack.map { it.label }
 		target.events += Target.Event(entry = entry, isEnter = true)
@@ -66,6 +75,10 @@ internal class StackCollectingVisitor(
 			abortsInNode(node) -> {
 				visit.abort()
 				target.currentStack -= entry
+
+				// An abort drops this visitor's pending `afterChildren` blocks for every node still open, so nothing
+				// would ever close those ancestors again.
+				openAncestors.clear()
 			}
 
 			skipsChildrenInNode(node) -> {
@@ -76,12 +89,49 @@ internal class StackCollectingVisitor(
 			// Removed by identity, not by position: the visitors of a parallel traversal leave a node in visiting
 			// order, so this visitor's entry need not be the innermost one left.
 			else -> {
+				val openNode = OpenNode(node = node, identity = nodeIdentity)
+				openAncestors += openNode
+
 				visit.afterChildren {
 					target.currentStack -= entry
+					openAncestors -= openNode
 					target.events += Target.Event(entry = entry, isEnter = false)
 				}
 				visit.visitChildren(Data(value = data.value + 1, suffix = suffix))
 			}
+		}
+	}
+
+	/** A node this visitor has entered and not left, able to name any of its children. */
+	private class OpenNode(private val node: GNode, private val identity: String) {
+
+		// Snapshotted on first use rather than per child: `GNode.children()` reallocates on every call and
+		// `GNode.childAt()` rescans from the start, either of which would make naming a node's children quadratic.
+		private val children by lazy(LazyThreadSafetyMode.NONE) { node.children() }
+
+		// The positions already named, so that one node object placed at several positions gets one identity per
+		// position rather than the first position's identity for all of them.
+		private val namedPositions = mutableSetOf<Int>()
+
+		fun identityOfChild(child: GNode): String {
+			// By reference, not by structural equality: two structurally equal siblings must not collide.
+			//
+			// One node object placed at several positions under the same parent is several children of it, not one:
+			// the traversal enters it once per position, so each position gets its own identity. The lowest position
+			// not yet named is used, which keeps the identity a position in the parent's child list — the same rule
+			// `VisitTraversalPropertiesTest` derives its expectations by.
+			//
+			// Positions are handed out in *call* order, so an identity matches the position the child is written at
+			// only for a coordinator that reaches a parent's children in child-list order. Every coordinator here
+			// does, driving its walk off `walker.nextChild()`; one that reached position 2 first would name the node
+			// object sitting at 0 and 2 `[0]` there. What holds unconditionally is only that each entry gets a
+			// distinct position of the parent, so no two children ever share an identity.
+			val index = children.indices.firstOrNull { children[it] === child && it !in namedPositions }
+			requireNotNull(index) { "'$child' is not a child of '$node' that the traversal has yet to enter." }
+
+			namedPositions += index
+
+			return "$identity[$index]"
 		}
 	}
 
@@ -161,8 +211,35 @@ internal class StackCollectingVisitor(
 		/** Labels left by the visitor with [suffix], in the order their `afterChildren` blocks ran. */
 		fun leavesOf(suffix: String) = events.filterNot { it.isEnter }.filter { it.entry.suffix == suffix }.map { it.entry.label }
 
-		/** One visitor's presence in one node, identified by object rather than by [label], which repeats. */
-		class Entry(val label: String, val suffix: String = "")
+		/** Identities of the nodes entered, in visiting order. */
+		val enteredIdentities: List<String> get() = events.filter { it.isEnter }.map { it.entry.nodeIdentity }
+
+		/** Identities of the nodes left, in the order their `afterChildren` blocks ran. */
+		val leftIdentities: List<String> get() = events.filterNot { it.isEnter }.map { it.entry.nodeIdentity }
+
+		/** Identities entered by the visitor with [suffix], in visiting order. */
+		fun enteredIdentitiesOf(suffix: String) = events.filter { it.isEnter && it.entry.suffix == suffix }.map { it.entry.nodeIdentity }
+
+		/** Identities left by the visitor with [suffix], in the order their `afterChildren` blocks ran. */
+		fun leftIdentitiesOf(suffix: String) = events.filterNot { it.isEnter }.filter { it.entry.suffix == suffix }.map { it.entry.nodeIdentity }
+
+		/**
+		 * Every enter and leave as `"enter <identity><suffix>"` or `"leave <identity><suffix>"` in the order they
+		 * happened — one serialisable stream that pins which node each event belongs to, and therefore the order the
+		 * siblings of every node were visited in.
+		 */
+		val identityTrace: List<String>
+			get() = events.map { "${if (it.isEnter) "enter" else "leave"} ${it.entry.nodeIdentity}${it.entry.suffix}" }
+
+		/**
+		 * One visitor's presence in one node, identified by object rather than by [label], which repeats.
+		 *
+		 * [nodeIdentity] is the visited node's child path within the traversed tree — `root` for the node the
+		 * traversal started at and `<parent>[<index>]` for every other node, where `index` is the node's position in
+		 * its parent's child list. Unlike [label] it tells two structurally identical siblings apart, and being
+		 * derived from the tree rather than from the traversal it stays the same however the traversal orders them.
+		 */
+		class Entry(val label: String, val nodeIdentity: String, val suffix: String = "")
 
 		/** One visitor entering or leaving one node, carrying the [entry] so a leave can be matched to its enter. */
 		class Event(val entry: Entry, val isEnter: Boolean)

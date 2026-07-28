@@ -13,7 +13,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testDeprecatedDirective_isAcceptedOnAllSdlReachableLocations() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|enum Enum {
@@ -35,7 +35,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_rejectsMultipleFields() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 					Within OneOf Input Object type "OneOfInput", exactly one field must be specified, and the value for that field must be non-null.
@@ -59,7 +59,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_rejectsNoField() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 					Within OneOf Input Object type "OneOfInput", exactly one field must be specified, and the value for that field must be non-null.
@@ -83,7 +83,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_rejectsNullField() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 					Within OneOf Input Object type "OneOfInput", exactly one field must be specified, and the value for that field must be non-null.
@@ -107,7 +107,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_acceptsExactlyOneNonNullField() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = "{ field(input: { a: 1 }) }",
 			schema = oneOfSchema,
@@ -123,7 +123,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_acceptsSingleFieldProvidedByVariable() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = "query someQuery(${'$'}a: Int!) { field(input: { a: ${'$'}a }) }",
 			schema = oneOfSchema,
@@ -133,7 +133,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_rejectsMultipleFieldsEvenWhenProvidedByVariables() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 					Within OneOf Input Object type "OneOfInput", exactly one field must be specified, and the value for that field must be non-null.
@@ -158,7 +158,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testOneOfInputObject_rejectsInvalidDefaultValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 					Within OneOf Input Object type "OneOfInput", exactly one field must be specified, and the value for that field must be non-null.
@@ -176,7 +176,7 @@ class BuiltinDirectiveValidationTests {
 	@Test
 	fun testPlainInputObject_acceptsMultipleFields() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = "{ plain(input: { a: 1, b: 2 }) }",
 			schema = oneOfSchema,

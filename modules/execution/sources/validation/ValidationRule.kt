@@ -1,24 +1,9 @@
 package io.fluidsonic.graphql
 
-internal abstract class ValidationRule : Visitor.Hierarchical<Unit, ValidationContext>() {
-
-	override fun onAny(node: GNode, data: ValidationContext, visit: Visit) = Unit
-
-	abstract class Factory(private val create: () -> ValidationRule) : Provider {
-
-		override fun provide() = create()
-	}
-
-	interface Provider {
-
-		fun provide(): ValidationRule
-	}
-
-	abstract class Singleton :
-		ValidationRule(),
-		Provider {
-
-		@Deprecated(message = "Don't call this.", level = DeprecationLevel.HIDDEN)
-		override fun provide() = this
-	}
-}
+/**
+ * The shared base of every rule this library ships.
+ *
+ * It exists only to spare the built-in rules from repeating the `context` property; a rule contributed from outside
+ * extends [GValidationVisitor] directly and holds the context however it likes.
+ */
+internal abstract class ValidationRule(protected val context: GValidationContext) : GValidationVisitor()

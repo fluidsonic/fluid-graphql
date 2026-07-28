@@ -8,7 +8,7 @@ class ValueValidityRuleSchemaRejectionTest {
 	@Test
 	fun testRejectsValuesOfIncorrectTypeInSchema() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = argumentDefaultValueErrors + inputFieldDefaultValueErrors,
 			document = """
 				|type Query {

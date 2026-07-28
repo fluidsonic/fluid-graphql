@@ -56,6 +56,22 @@ class IntrospectionValidationTests {
 		assertEquals(expected = emptyList(), actual = errors)
 	}
 
+	// The default combination was the only one ever checked, which is how `includeDeprecated` going missing from
+	// `__Field.args` and `__Directive.args` stayed hidden: only `inputValueDeprecation: true` asks for it, and every
+	// codegen tool that wants deprecated input values does.
+	@Test
+	fun testEveryIntrospectionQueryOptionCombinationValidates() {
+		for (options in allIntrospectionQueryOptions) {
+			val document = GDocument.parse(introspectionQuery(options)).valueOrThrow()
+
+			assertEquals(
+				actual = document.validate(schema).map { it.message },
+				expected = emptyList(),
+				message = "getIntrospectionQuery($options) must validate against every schema.",
+			)
+		}
+	}
+
 	companion object {
 
 		private val schema = GraphQL.schema {

@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.2.2 — Operation Name Uniqueness
+// GraphQL Spec — Operation Name Uniqueness
+// https://spec.graphql.org/draft/#sec-Operation-Name-Uniqueness
 class Sec5_2_2_OperationNameUniquenessTests {
 
 	@Test
 	fun testAcceptsTwoUniqueNames() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q1 { id }
@@ -26,7 +27,7 @@ class Sec5_2_2_OperationNameUniquenessTests {
 	@Test
 	fun testAcceptsSingleAnonymousOperation() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ id }
@@ -40,7 +41,7 @@ class Sec5_2_2_OperationNameUniquenessTests {
 	@Test
 	fun testRejectsDuplicateNames() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain multiple operations with the same name 'q'.
@@ -69,7 +70,7 @@ class Sec5_2_2_OperationNameUniquenessTests {
 	@Test
 	fun testRejectsThreeSameNames() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain multiple operations with the same name 'q'.
@@ -105,7 +106,7 @@ class Sec5_2_2_OperationNameUniquenessTests {
 	@Test
 	fun testAcceptsDifferentOperationTypes() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query GetData { id }

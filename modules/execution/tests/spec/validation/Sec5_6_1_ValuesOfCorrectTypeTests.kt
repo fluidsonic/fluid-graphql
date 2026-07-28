@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.ValueValidityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.6.1 — Values of Correct Type
+// GraphQL Spec — Values of Correct Type
+// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type
 class Sec5_6_1_ValuesOfCorrectTypeTests {
 
 	@Test
 	fun testAcceptsIntValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: 42) }
@@ -23,7 +24,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testAcceptsStringValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: "hello") }
@@ -37,7 +38,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testAcceptsBooleanValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: true) }
@@ -51,7 +52,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testAcceptsNullForNullable() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: null) }
@@ -65,7 +66,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testRejectsStringForInt() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 				Int cannot represent non-integer value: "hello"
@@ -91,7 +92,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testRejectsIntForString() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 				String cannot represent a non string value: 42
@@ -117,7 +118,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testRejectsNullForNonNull() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 				Type 'String' does not allow value 'null'.
@@ -143,7 +144,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testAcceptsEnumValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: ACTIVE) }
@@ -158,7 +159,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testRejectsStringForEnum() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = listOf(
 				"""
 				Type 'Status' does not allow value '"ACTIVE"'.
@@ -186,7 +187,7 @@ class Sec5_6_1_ValuesOfCorrectTypeTests {
 	@Test
 	fun testAcceptsListValue() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: [1, 2]) }

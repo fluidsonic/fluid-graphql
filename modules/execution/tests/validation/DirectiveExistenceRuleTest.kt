@@ -8,7 +8,7 @@ class DirectiveExistenceRuleTest {
 	@Test
 	fun testAcceptsDirectiveThatExist() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -28,7 +28,7 @@ class DirectiveExistenceRuleTest {
 	@Test
 	fun testRejectsDirectiveThatDontExist() {
 		assertValidationRule(
-			rule = DirectiveExistenceRule,
+			rule = ::DirectiveExistenceRule,
 			errors = listOf(
 				"""
 					Unknown directive '@bar'.

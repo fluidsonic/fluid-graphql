@@ -3,10 +3,8 @@ package testing
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GError
 import io.fluidsonic.graphql.GSchema
-import io.fluidsonic.graphql.ValidationContext
-import io.fluidsonic.graphql.ValidationRule
-import io.fluidsonic.graphql.accept
-import io.fluidsonic.graphql.contextualize
+import io.fluidsonic.graphql.GValidationRule
+import io.fluidsonic.graphql.validate
 import kotlin.test.assertEquals
 import kotlin.test.asserter
 
@@ -67,7 +65,7 @@ fun assertErrors(expected: List<String>, actual: List<GError>) {
 	}
 }
 
-internal fun assertValidationRule(rule: ValidationRule.Provider, errors: List<String>, document: String, schema: String? = null) {
+internal fun assertValidationRule(rule: GValidationRule, errors: List<String>, document: String, schema: String? = null) {
 	if (schema !== null) {
 		assertValidationRule(
 			rule = rule,
@@ -84,17 +82,13 @@ internal fun assertValidationRule(rule: ValidationRule.Provider, errors: List<St
 	}
 }
 
-internal fun assertValidationRule(rule: ValidationRule.Provider, errors: List<String>, document: GDocument, schema: GSchema = GSchema(document)) {
-	val context = ValidationContext(
-		document = document,
-		schema = schema,
-		maxErrors = Int.MAX_VALUE, // A single rule's expectations are pinned in full, so they must never be capped.
-	)
-
-	document.accept(rule.provide().contextualize(context))
-
+// Runs the rule through the *public* validation entry point, so that a rule the shared traversal fails to dispatch
+// to cannot pass its own tests. Only the rule under test runs, which is why the fixtures may — and deliberately do —
+// violate other rules.
+internal fun assertValidationRule(rule: GValidationRule, errors: List<String>, document: GDocument, schema: GSchema = GSchema(document)) {
 	assertErrors(
 		expected = errors,
-		actual = context.errors,
+		// A single rule's expectations are pinned in full, so they must never be capped.
+		actual = document.validate(schema, rules = listOf(rule), maxErrors = Int.MAX_VALUE),
 	)
 }

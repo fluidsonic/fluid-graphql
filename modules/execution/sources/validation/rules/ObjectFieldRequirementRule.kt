@@ -1,14 +1,14 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Input-Object-Required-Fields
-internal object ObjectFieldRequirementRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Input-Object-Required-Fields
+internal class ObjectFieldRequirementRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onValue(value: GValue, data: ValidationContext, visit: Visit) {
+	override fun onValue(value: GValue, visit: GValidationVisit) {
 		if (value !is GObjectValue) {
 			return // Irrelevant.
 		}
 
-		val type = data.relatedType as? GInputObjectType
+		val type = context.relatedType as? GInputObjectType
 			?: return // Cannot validate unknown or incorrect type.
 
 		val missingArguments = type.argumentDefinitions
@@ -22,7 +22,7 @@ internal object ObjectFieldRequirementRule : ValidationRule.Singleton() {
 				"fields '${missingArguments.joinToString(separator = "', '", lastSeparator = "' and '", transform = { it.name })}'"
 			}
 
-		data.reportError(
+		context.reportError(
 			message = "Value for Input type '${type.name}' is missing required $missingArgumentsText.",
 			nodes = listOf(value) + missingArguments.map { it.nameNode },
 		)

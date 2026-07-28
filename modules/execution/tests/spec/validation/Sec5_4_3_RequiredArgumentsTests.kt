@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.4.3 — Required Arguments
+// GraphQL Spec — Required Arguments
+// https://spec.graphql.org/draft/#sec-Required-Arguments
 class Sec5_4_3_RequiredArgumentsTests {
 
 	@Test
 	fun testAcceptsAllRequiredArgsProvided() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = """
 				|{ field(arg: "value") }
@@ -25,7 +26,7 @@ class Sec5_4_3_RequiredArgumentsTests {
 	@Test
 	fun testAcceptsOptionalArgOmitted() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = """
 				|{ field }
@@ -39,7 +40,7 @@ class Sec5_4_3_RequiredArgumentsTests {
 	@Test
 	fun testRejectsMissingRequiredArg() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = listOf(
 				"""
 				Selection of field 'field' is missing required argument 'arg'.
@@ -65,7 +66,7 @@ class Sec5_4_3_RequiredArgumentsTests {
 	@Test
 	fun testAcceptsNullableArgOmitted() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = """
 				|{ field }
@@ -79,7 +80,7 @@ class Sec5_4_3_RequiredArgumentsTests {
 	@Test
 	fun testAcceptsArgWithDefaultValueOmitted() {
 		assertValidationRule(
-			rule = ArgumentRequirementRule,
+			rule = ::ArgumentRequirementRule,
 			errors = emptyList(),
 			document = """
 				|{ field }

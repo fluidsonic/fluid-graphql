@@ -174,9 +174,9 @@ class VisitAfterChildrenTest {
 
 	@Test
 	fun testRejectsUsingTheVisitFromWithinTheBlock() {
-		val visitor = object : Visitor.WithoutData<Unit>() {
+		val visitor = object : Visitor<Nothing?>() {
 
-			override fun onNode(node: GNode, visit: Visit) {
+			override fun onNode(node: GNode, data: Nothing?, visit: Visit) {
 				visit.afterChildren { visit.visitChildren() }
 			}
 		}
@@ -193,9 +193,9 @@ private class RecordingVisitor(
 	private val abortsAt: (node: GNode) -> Boolean = { false },
 	private val skipsChildrenAt: (node: GNode) -> Boolean = { false },
 	private val throwsAt: (node: GNode) -> Boolean = { false },
-) : Visitor.WithoutData<Unit>() {
+) : Visitor<Nothing?>() {
 
-	override fun onNode(node: GNode, visit: Visit) {
+	override fun onNode(node: GNode, data: Nothing?, visit: Visit) {
 		val label = node::class.simpleName
 
 		if (recordsNodes(node)) {

@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.3.1 — Field Selections
+// GraphQL Spec — Field Selections
+// https://spec.graphql.org/draft/#sec-Field-Selections
 class Sec5_3_1_FieldSelectionsTests {
 
 	@Test
 	fun testAcceptsFieldOnObject() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ name }
@@ -25,7 +26,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testAcceptsFieldOnInterface() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ pet { name } }
@@ -41,7 +42,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testAcceptsTypenameOnObject() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ __typename }
@@ -55,7 +56,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testAcceptsTypenameOnInterface() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ pet { __typename } }
@@ -71,7 +72,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testAcceptsTypenameOnUnion() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ catOrDog { __typename } }
@@ -88,7 +89,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testRejectsFieldOnObject() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'unknownField' on type 'Query'.
@@ -110,7 +111,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testRejectsFieldOnInterface() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'unknownField' on type 'Pet'.
@@ -134,7 +135,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testAcceptsInlineFragmentField() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{ catOrDog { ... on Dog { name } } }
@@ -151,7 +152,7 @@ class Sec5_3_1_FieldSelectionsTests {
 	@Test
 	fun testRejectsInlineFragmentUnknownField() {
 		assertValidationRule(
-			rule = FieldSelectionExistenceRule,
+			rule = ::FieldSelectionExistenceRule,
 			errors = listOf(
 				"""
 				Cannot select nonexistent field 'unknown' on type 'Dog'.

@@ -2,7 +2,7 @@
 
 How plugins reach this build, and what it takes to try an unpublished fluid-gradle build locally.
 
-`settings.gradle.kts` declares no `pluginManagement` block, so every entry of the root `build.gradle.kts` `plugins` block — `io.fluidsonic.gradle`, `org.jlleitschuh.gradle.ktlint`, `dev.detekt` — resolves from the Gradle Plugin Portal, and `mavenLocal()` is not on the plugin resolution path at all.
+`settings.gradle.kts` declares no `pluginManagement` block, so every entry of the root `build.gradle.kts` `plugins` block — `io.fluidsonic.gradle`, `org.jlleitschuh.gradle.ktlint`, `dev.detekt`, `org.jetbrains.kotlinx.kover` — resolves from the Gradle Plugin Portal, and `mavenLocal()` is not on the plugin resolution path at all.
 
 Two consequences:
 

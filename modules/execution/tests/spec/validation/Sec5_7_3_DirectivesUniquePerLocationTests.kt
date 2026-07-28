@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.DirectiveExclusivityRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.7.3 — Directives Are Unique Per Location
+// GraphQL Spec — Directives Are Unique per Location
+// https://spec.graphql.org/draft/#sec-Directives-Are-Unique-per-Location
 class Sec5_7_3_DirectivesUniquePerLocationTests {
 
 	@Test
 	fun testAcceptsSingleDirective() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ field @skip(if: false) }
@@ -23,7 +24,7 @@ class Sec5_7_3_DirectivesUniquePerLocationTests {
 	@Test
 	fun testAcceptsTwoDifferentDirectives() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ field @skip(if: false) @include(if: true) }
@@ -37,7 +38,7 @@ class Sec5_7_3_DirectivesUniquePerLocationTests {
 	@Test
 	fun testRejectsDuplicateNonRepeatableDirective() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = listOf(
 				"""
 				Directive '@skip' must not occur multiple times.
@@ -63,7 +64,7 @@ class Sec5_7_3_DirectivesUniquePerLocationTests {
 	@Test
 	fun testAcceptsRepeatableDirective() {
 		assertValidationRule(
-			rule = DirectiveExclusivityRule,
+			rule = ::DirectiveExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ field @repeatable @repeatable }

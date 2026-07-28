@@ -8,7 +8,7 @@ class DirectiveLocationValidityRuleTest {
 	@Test
 	fun testAcceptsDirectiveInSpecifiedLocations() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = emptyList(),
 			document = """
 				|query someQuery(${'$'}foo: String @VARIABLE_DEFINITION) @QUERY {
@@ -88,7 +88,7 @@ class DirectiveLocationValidityRuleTest {
 	@Test
 	fun testRejectsDirectiveInUnspecifiedLocation() {
 		assertValidationRule(
-			rule = DirectiveLocationValidityRule,
+			rule = ::DirectiveLocationValidityRule,
 			errors = listOf(
 
 				"""

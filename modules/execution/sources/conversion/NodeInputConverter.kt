@@ -1,6 +1,6 @@
 package io.fluidsonic.graphql
 
-// http://spec.graphql.org/draft/#CoerceArgumentValues()
+// https://spec.graphql.org/draft/#CoerceArgumentValues()
 internal object NodeInputConverter {
 
 	private fun coerceValue(context: Context): Any? = when (val value = context.value) {
@@ -51,7 +51,7 @@ internal object NodeInputConverter {
 			)
 		}
 
-	// http://spec.graphql.org/draft/#sec-Enums.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Enums.Input-Coercion
 	@Suppress("UNCHECKED_CAST")
 	private fun coerceValueForEnum(value: GValue, type: GEnumType, context: Context): Any? = when (val coercer = type.inputLiteralCoercer) {
 		null -> (value as? GEnumValue)
@@ -62,7 +62,7 @@ internal object NodeInputConverter {
 		else -> coerceValueWithCoercer(coercer = coercer as GInputLiteralCoercer<Any?>, context = context)
 	}
 
-	// http://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
 	@Suppress("UNCHECKED_CAST")
 	private fun coerceValueForInputObject(value: GValue, type: GInputObjectType, context: Context): Any? = when (value) {
 		is GObjectValue -> {
@@ -139,7 +139,7 @@ internal object NodeInputConverter {
 		nodes = listOf(value),
 	).throwException()
 
-	// http://spec.graphql.org/draft/#sec-Type-System.List.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-List.Input-Coercion
 	private fun coerceValueForList(value: GValue, type: GListType, context: Context): List<Any?> = when (value) {
 		is GListValue -> value.elements.map { element ->
 			convertValue(
@@ -153,7 +153,7 @@ internal object NodeInputConverter {
 		else -> listOf(convertValue(context = context.copy(type = type.elementType)))
 	}
 
-	// http://spec.graphql.org/draft/#sec-Type-System.Non-Null.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Non-Null.Input-Coercion
 	@Suppress("UNUSED_PARAMETER")
 	private fun coerceValueForNonNull(value: GValue, type: GNonNullType, context: Context): Any? = convertValue(context = context.copy(type = type.wrappedType))
 

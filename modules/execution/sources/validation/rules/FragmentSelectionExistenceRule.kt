@@ -1,15 +1,15 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Fragment-spread-target-defined
-internal object FragmentSelectionExistenceRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Target-Defined
+internal class FragmentSelectionExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onFragmentSelection(selection: GFragmentSelection, data: ValidationContext, visit: Visit) {
-		val definition = data.relatedFragmentDefinition
+	override fun onFragmentSelection(selection: GFragmentSelection, visit: GValidationVisit) {
+		val definition = context.relatedFragmentDefinition
 		if (definition !== null) {
 			return // Fragment exists.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "Fragment '${selection.name}' does not exist.",
 			nodes = listOf(selection.nameNode),
 		)

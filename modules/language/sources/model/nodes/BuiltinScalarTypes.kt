@@ -15,7 +15,7 @@ private fun describeValue(value: Any?): String = when (value) {
  *
  * @param extensions Metadata attached to this instance only, e.g. a coercer replacing the coercion below.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-Boolean.Input-Coercion
+// https://spec.graphql.org/draft/#sec-Boolean.Input-Coercion
 public class GBooleanType(extensions: GNodeExtensionSet<GBooleanType> = GNodeExtensionSet.empty()) : GScalarType(name = "Boolean", extensions = extensions) {
 
 	override fun coerceOutputValue(value: Any): Any = when (value) {
@@ -57,7 +57,7 @@ public class GBooleanType(extensions: GNodeExtensionSet<GBooleanType> = GNodeExt
  *
  * @param extensions Metadata attached to this instance only, e.g. a coercer replacing the coercion below.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-Float.Input-Coercion
+// https://spec.graphql.org/draft/#sec-Float.Input-Coercion
 public class GFloatType(extensions: GNodeExtensionSet<GFloatType> = GNodeExtensionSet.empty()) : GScalarType(name = "Float", extensions = extensions) {
 
 	override fun coerceOutputValue(value: Any): Any = when (value) {
@@ -112,7 +112,7 @@ private val integerLikeString = Regex("""^-?(?:0|[1-9][0-9]*)$""")
  *
  * @param extensions Metadata attached to this instance only, e.g. a coercer replacing the coercion below.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-ID.Input-Coercion
+// https://spec.graphql.org/draft/#sec-ID.Input-Coercion
 public class GIdType(extensions: GNodeExtensionSet<GIdType> = GNodeExtensionSet.empty()) : GScalarType(name = "ID", extensions = extensions) {
 
 	override fun coerceOutputValue(value: Any): Any = fromValue(value)
@@ -192,7 +192,7 @@ public class GIdType(extensions: GNodeExtensionSet<GIdType> = GNodeExtensionSet.
  *
  * @param extensions Metadata attached to this instance only, e.g. a coercer replacing the coercion below.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-Int.Input-Coercion
+// https://spec.graphql.org/draft/#sec-Int.Input-Coercion
 public class GIntType(extensions: GNodeExtensionSet<GIntType> = GNodeExtensionSet.empty()) : GScalarType(name = "Int", extensions = extensions) {
 
 	override fun coerceOutputValue(value: Any): Any = when (value) {
@@ -246,7 +246,7 @@ public class GIntType(extensions: GNodeExtensionSet<GIntType> = GNodeExtensionSe
  *
  * @param extensions Metadata attached to this instance only, e.g. a coercer replacing the coercion below.
  */
-// https://graphql.github.io/graphql-spec/draft/#sec-String.Input-Coercion
+// https://spec.graphql.org/draft/#sec-String.Input-Coercion
 public class GStringType(extensions: GNodeExtensionSet<GStringType> = GNodeExtensionSet.empty()) : GScalarType(name = "String", extensions = extensions) {
 
 	override fun coerceOutputValue(value: Any): Any = when (value) {

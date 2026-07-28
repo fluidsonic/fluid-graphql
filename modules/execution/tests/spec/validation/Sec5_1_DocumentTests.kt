@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.1 — Executable Definitions
+// GraphQL Spec — Executable Definitions
+// https://spec.graphql.org/draft/#sec-Executable-Definitions
 class Sec5_1_DocumentTests {
 
 	@Test
 	fun testAcceptsQueryOperation() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = emptyList(),
 			document = """
 				|{ field }
@@ -25,7 +26,7 @@ class Sec5_1_DocumentTests {
 	@Test
 	fun testAcceptsFragmentAndOperation() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = emptyList(),
 			document = """
 				|query Q { field }
@@ -40,7 +41,7 @@ class Sec5_1_DocumentTests {
 	@Test
 	fun testRejectsSchemaDefinitionInDocument() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf(
 				"""
 				In order to be executable, the document must contain only executable definitions.
@@ -64,7 +65,7 @@ class Sec5_1_DocumentTests {
 	@Test
 	fun testRejectsTypeExtensionInDocument() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf(
 				"""
 				In order to be executable, the document must contain only executable definitions.
@@ -88,7 +89,7 @@ class Sec5_1_DocumentTests {
 	@Test
 	fun testAcceptsOnlyFragments() {
 		assertValidationRule(
-			rule = DocumentExecutabilityRule,
+			rule = ::DocumentExecutabilityRule,
 			errors = listOf("In order to be executable, the document must contain at least one operation definition."),
 			document = """
 				|fragment f on Query { field }

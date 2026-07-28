@@ -8,7 +8,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testAcceptLeavesWithoutSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -29,7 +29,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testAcceptsCompositeWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -54,7 +54,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testRejectLeavesWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "enum" must not have a selection since type "Enum" has no subfields.
@@ -94,7 +94,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testRejectCompositeWithoutSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "interface" of type "Interface" must have a selection of subfields. Did you mean "interface { ... }"?
@@ -148,7 +148,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testRejectWrappedLeavesWithSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "nonNull" must not have a selection since type "Int!" has no subfields.
@@ -199,7 +199,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testRejectWrappedCompositesWithoutSelection() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "nonNull" of type "Object!" must have a selection of subfields. Did you mean "nonNull { ... }"?
@@ -239,7 +239,7 @@ class ScalarLeavesRuleTest {
 	@Test
 	fun testReportsFieldNameRatherThanAlias() {
 		assertValidationRule(
-			rule = ScalarLeavesRule,
+			rule = ::ScalarLeavesRule,
 			errors = listOf(
 				"""
 					Field "scalar" must not have a selection since type "String" has no subfields.

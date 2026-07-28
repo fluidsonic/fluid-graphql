@@ -8,7 +8,7 @@ class ValueValidityRuleTest {
 	@Test
 	fun testAcceptsAnyResolvedValueForCustomerScalar() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|query someQuery(
@@ -97,7 +97,7 @@ class ValueValidityRuleTest {
 	@Test
 	fun testAcceptsValuesOfCorrectTypeInDocument() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|query someQuery(
@@ -371,7 +371,7 @@ class ValueValidityRuleTest {
 	@Test
 	fun testAcceptsValuesOfCorrectTypeInSchema() {
 		assertValidationRule(
-			rule = ValueValidityRule,
+			rule = ::ValueValidityRule,
 			errors = emptyList(),
 			document = """
 				|type Query {

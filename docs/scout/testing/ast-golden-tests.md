@@ -10,4 +10,6 @@ Hidden wiring behind the language module's golden tests; matters when writing po
 
 **Visitor golden stacks are paste-able.** `makePrettyStacks` renders stacks as literal `listOf(...)` lines so a failure prints the replacement expected value verbatim. BOM handling is deliberately unpinned (`SourceTextTests.testUnicodeBOM` accepts both parse and error).
 
+**One golden lives on disk, not in a string literal.** `VisitTraversalGoldenTest` reads `tests/visitors/VisitTraversalGolden.txt` — relative to the **module** directory, Gradle's test working directory — and writes the actual stream under `build/` for diffing. At ~197 KB it cannot be inlined as a Kotlin constant (the JVM caps a constant-pool string at 64 KB).
+
 Related: test-packages-and-helpers.md, ../language/ast-equality.md.

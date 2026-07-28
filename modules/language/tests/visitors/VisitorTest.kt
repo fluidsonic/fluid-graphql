@@ -7,7 +7,6 @@ import io.fluidsonic.graphql.GIdType
 import io.fluidsonic.graphql.GIntType
 import io.fluidsonic.graphql.GListType
 import io.fluidsonic.graphql.GNonNullType
-import io.fluidsonic.graphql.GSchema
 import io.fluidsonic.graphql.GSelectionSet
 import io.fluidsonic.graphql.GStringType
 import io.fluidsonic.graphql.GVariableDefinition
@@ -34,7 +33,9 @@ class VisitorTest {
 			""".trimMargin(),
 		).valueWithoutErrorsOrThrow()
 
-		val schema = GSchema.parse(
+		// Deliberately parsed as a document rather than built into a `GSchema`: only the verbatim definitions are
+		// traversed, and this SDL names types it never defines — which the `GSchema` factory rightly refuses.
+		val schemaDocument = GDocument.parse(
 			"""
 			|${'"'}""description${'"'}""
 			|enum Enum @foo { VALUE @foo }
@@ -89,7 +90,7 @@ class VisitorTest {
 		).valueWithoutErrorsOrThrow()
 
 		document.accept(visitor, data = StackCollectingVisitor.Data())
-		schema.document.accept(visitor, data = StackCollectingVisitor.Data())
+		schemaDocument.accept(visitor, data = StackCollectingVisitor.Data())
 		GListType(GBooleanType()).accept(visitor, data = StackCollectingVisitor.Data())
 		GNonNullType(GBooleanType()).accept(visitor, data = StackCollectingVisitor.Data())
 		GFloatType().accept(visitor, data = StackCollectingVisitor.Data())

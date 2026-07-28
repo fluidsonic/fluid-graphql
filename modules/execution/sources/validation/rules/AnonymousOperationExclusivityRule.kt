@@ -1,9 +1,9 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Lone-Anonymous-Operation
-internal object AnonymousOperationExclusivityRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation
+internal class AnonymousOperationExclusivityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onDocument(document: GDocument, data: ValidationContext, visit: Visit) {
+	override fun onDocument(document: GDocument, visit: GValidationVisit) {
 		val operations = document.definitions.filterIsInstance<GOperationDefinition>()
 		if (operations.size <= 1) {
 			return
@@ -14,7 +14,7 @@ internal object AnonymousOperationExclusivityRule : ValidationRule.Singleton() {
 			return
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "The document must not contain more than one operation if it contains an anonymous operation.",
 			nodes = anonymousOperations,
 		)

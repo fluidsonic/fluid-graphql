@@ -1,9 +1,9 @@
 package io.fluidsonic.graphql
 
-// https://graphql.github.io/graphql-spec/draft/#sec-Input-Object-Field-Uniqueness
-internal object ObjectFieldNameExclusivityRule : ValidationRule.Singleton() {
+// https://spec.graphql.org/draft/#sec-Input-Object-Field-Uniqueness
+internal class ObjectFieldNameExclusivityRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onValue(value: GValue, data: ValidationContext, visit: Visit) {
+	override fun onValue(value: GValue, visit: GValidationVisit) {
 		if (value !is GObjectValue) {
 			return // Irrelevant.
 		}
@@ -12,7 +12,7 @@ internal object ObjectFieldNameExclusivityRule : ValidationRule.Singleton() {
 			.groupBy { it.name }
 			.filter { (_, fields) -> fields.size > 1 }
 			.forEach { (name, field) ->
-				data.reportError(
+				context.reportError(
 					message = "An input object can only have a single field named '$name'.",
 					nodes = field.map { it.nameNode },
 				)

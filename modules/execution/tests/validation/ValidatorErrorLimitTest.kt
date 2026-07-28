@@ -3,10 +3,11 @@ package testing
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GFieldSelection
 import io.fluidsonic.graphql.GSchema
-import io.fluidsonic.graphql.ValidationContext
-import io.fluidsonic.graphql.ValidationRule
+import io.fluidsonic.graphql.GValidationContext
+import io.fluidsonic.graphql.GValidationRule
+import io.fluidsonic.graphql.GValidationVisit
+import io.fluidsonic.graphql.GValidationVisitor
 import io.fluidsonic.graphql.Validator
-import io.fluidsonic.graphql.Visit
 import io.fluidsonic.graphql.validate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,7 +24,8 @@ class ValidatorErrorLimitTest {
 
 	@Test
 	fun testStopsVisitingNodesOnceLimitIsReached() {
-		val rule = CountingFieldSelectionRule()
+		val counter = FieldSelectionCounter()
+		val rule = GValidationRule { context -> CountingFieldSelectionRule(context = context, counter = counter) }
 		val errors = Validator(rules = listOf(rule)).validate(
 			document = documentWithBadRootFields(count = 100),
 			schema = schema,
@@ -31,7 +33,7 @@ class ValidatorErrorLimitTest {
 		)
 
 		assertEquals(actual = errors.map { it.message }, expected = listOf("bad0", "bad1", "bad2", terminalMessage))
-		assertEquals(actual = rule.visitedFieldSelectionCount, expected = 4)
+		assertEquals(actual = counter.visitedFieldSelectionCount, expected = 4)
 	}
 
 	@Test
@@ -82,16 +84,24 @@ class ValidatorErrorLimitTest {
 		.valueOrThrow()
 }
 
-// Reports one error per field selection and records how often it was invoked, so that a test can tell a stopped
-// traversal from a truncated error list.
-private class CountingFieldSelectionRule : ValidationRule.Singleton() {
+// A rule creates a fresh visitor per validation, so the count has to outlive the visitor for a test to read it.
+private class FieldSelectionCounter {
 
 	var visitedFieldSelectionCount = 0
 		private set
 
-	override fun onFieldSelection(selection: GFieldSelection, data: ValidationContext, visit: Visit) {
+	fun countOne() {
 		visitedFieldSelectionCount += 1
+	}
+}
 
-		data.reportError(message = selection.name, nodes = listOf(selection.nameNode))
+// Reports one error per field selection and records how often it was invoked, so that a test can tell a stopped
+// traversal from a truncated error list.
+private class CountingFieldSelectionRule(private val context: GValidationContext, private val counter: FieldSelectionCounter) : GValidationVisitor() {
+
+	override fun onFieldSelection(selection: GFieldSelection, visit: GValidationVisit) {
+		counter.countOne()
+
+		context.reportError(message = selection.name, nodes = listOf(selection.nameNode))
 	}
 }

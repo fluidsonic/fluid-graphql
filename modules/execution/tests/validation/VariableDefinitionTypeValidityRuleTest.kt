@@ -8,7 +8,7 @@ class VariableDefinitionTypeValidityRuleTest {
 	@Test
 	fun testAcceptsVariablesWithInputTypes() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = emptyList(),
 			document = """
 				|query someQuery(${'$'}a: Boolean, ${'$'}b: Enum, ${'$'}c: Float, ${'$'}d: Input, ${'$'}e: Int, ${'$'}f: String) {
@@ -29,7 +29,7 @@ class VariableDefinitionTypeValidityRuleTest {
 	@Test
 	fun testRejectsDuplicateVariableNames() {
 		assertValidationRule(
-			rule = VariableDefinitionTypeValidityRule,
+			rule = ::VariableDefinitionTypeValidityRule,
 			errors = listOf(
 				"""
 					Variable '${'$'}a' cannot have output type 'Interface'.

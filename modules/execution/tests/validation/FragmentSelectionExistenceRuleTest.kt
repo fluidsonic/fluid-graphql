@@ -8,7 +8,7 @@ class FragmentSelectionExistenceRuleTest {
 	@Test
 	fun testAcceptsSelectionsOfExistingFragments() {
 		assertValidationRule(
-			rule = FragmentSelectionExistenceRule,
+			rule = ::FragmentSelectionExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -31,7 +31,7 @@ class FragmentSelectionExistenceRuleTest {
 	@Test
 	fun testRejectsSelectionsOfNonexistentFragments() {
 		assertValidationRule(
-			rule = FragmentSelectionExistenceRule,
+			rule = ::FragmentSelectionExistenceRule,
 			errors = listOf(
 				"""
 					Fragment 'undefined' does not exist.

@@ -14,8 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// Gate AJ — a field error on a non-null field nullifies the nearest nullable ancestor.
-// https://spec.graphql.org/draft/#sec-Handling-Field-Errors
+// Gate AJ — an execution error on a non-null field nullifies the nearest nullable ancestor.
+// https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
 // Shapes ported from graphql-js `nonnull-test.ts` and re-verified against graphql@17.0.2.
 class NullPropagationTests {
 
@@ -60,7 +60,7 @@ class NullPropagationTests {
 		assertEquals(actual = firstError["path"], expected = expected)
 	}
 
-	// --- a non-null field whose *output coercion* fails is a field error like any other.
+	// --- a non-null field whose *output coercion* fails is an execution error like any other.
 	// The resolver returns fine; the value is rejected on the way out. Verified against graphql@17.0.2:
 	// `{ nanFloat }` gives `data: null`, and `{ nested { nanFloat } }` gives `data: {"nested": null}`.
 

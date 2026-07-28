@@ -8,7 +8,11 @@ import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GFieldDefinition
 import io.fluidsonic.graphql.GFieldSelection
 import io.fluidsonic.graphql.GFragmentDefinition
+import io.fluidsonic.graphql.GFragmentSelection
+import io.fluidsonic.graphql.GInlineFragmentSelection
 import io.fluidsonic.graphql.GInputObjectType
+import io.fluidsonic.graphql.GListType
+import io.fluidsonic.graphql.GNamedTypeRef
 import io.fluidsonic.graphql.GNode
 import io.fluidsonic.graphql.GNonNullType
 import io.fluidsonic.graphql.GObjectValue
@@ -17,7 +21,6 @@ import io.fluidsonic.graphql.GOperationType
 import io.fluidsonic.graphql.GSchema
 import io.fluidsonic.graphql.GSelection
 import io.fluidsonic.graphql.GSelectionSet
-import io.fluidsonic.graphql.GStringType
 import io.fluidsonic.graphql.GStringValue
 import io.fluidsonic.graphql.GType
 import io.fluidsonic.graphql.Visit
@@ -25,9 +28,9 @@ import io.fluidsonic.graphql.Visitor
 import io.fluidsonic.graphql.VisitorContext
 import io.fluidsonic.graphql.accept
 import io.fluidsonic.graphql.contextualize
-import io.fluidsonic.graphql.equalsNode
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class VisitorContextTest {
 
@@ -42,13 +45,32 @@ class VisitorContextTest {
 		val inputArgument = GArgument(name = "input", value = objectValue)
 		val directive = GDirective(name = "directive", arguments = listOf(stringArgument, inputArgument))
 		val fieldSelection = GFieldSelection(name = "field", arguments = listOf(stringArgument, inputArgument))
-		val selectionSet = GSelectionSet(selections = listOf(fieldSelection))
+		val fragmentSelection = GFragmentSelection(name = "fragment")
+		val selectionSet = GSelectionSet(selections = listOf(fieldSelection, fragmentSelection))
 		val operationDefinition = GOperationDefinition(type = GOperationType.query, selectionSet = selectionSet, directives = listOf(directive))
-		val document = GDocument(definitions = listOf(operationDefinition))
+
+		// A fragment definition is the only thing that populates `relatedFragmentDefinition`, and a selection set
+		// nested in another the only thing that populates `relatedParentSelectionSet` — hence the inline fragment.
+		val fragmentFieldSelection = GFieldSelection(name = "field")
+		val inlineFragmentSelectionSet = GSelectionSet(selections = listOf(fragmentFieldSelection))
+		val inlineFragmentSelection = GInlineFragmentSelection(selectionSet = inlineFragmentSelectionSet, typeCondition = null)
+		val fragmentSelectionSet = GSelectionSet(selections = listOf(inlineFragmentSelection))
+		val fragmentTypeCondition = GNamedTypeRef("Query")
+		val fragmentDefinition = GFragmentDefinition(
+			name = "fragment",
+			typeCondition = fragmentTypeCondition,
+			selectionSet = fragmentSelectionSet,
+		)
+		val document = GDocument(definitions = listOf(operationDefinition, fragmentDefinition))
 
 		/*
 		 * query @directive(string: "value", input: { string: "value", scalar: { string: "value" } }) {
 		 *    field(string: "value", input: { string: "value", scalar: { string: "value" } })
+		 *    ...fragment
+		 * }
+		 *
+		 * fragment fragment on Query {
+		 *    ... { field }
 		 * }
 		 */
 
@@ -73,7 +95,10 @@ class VisitorContextTest {
 		val inputScalarArgumentDefinition = inputType.argumentDefinition("scalar")!!
 		val inputStringArgumentDefinition = inputType.argumentDefinition("string")!!
 		val nonNullInputType = GNonNullType(inputType)
-		val nonNullStringType = GNonNullType(GStringType())
+
+		// The schema's own `String`, not a fresh `GStringType()`: every captured node is compared by identity, and
+		// only the non-null wrapper around it is exempt (see `equalsResolvedType`).
+		val nonNullStringType = GNonNullType(schema.resolveType("String")!!)
 
 		val context = CapturingContext(document, schema)
 		document.accept(CapturingVisitor().contextualize(context))
@@ -450,6 +475,112 @@ class VisitorContextTest {
 				relatedSelection = fieldSelection,
 				relatedSelectionSet = selectionSet,
 			),
+			CapturedElement(
+				node = fragmentSelection,
+				parentNode = selectionSet,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedOperationDefinition = operationDefinition,
+				relatedParentType = queryType,
+				relatedSelection = fragmentSelection,
+				relatedSelectionSet = selectionSet,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentSelection.nameNode,
+				parentNode = fragmentSelection,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedOperationDefinition = operationDefinition,
+				relatedParentType = queryType,
+				relatedSelection = fragmentSelection,
+				relatedSelectionSet = selectionSet,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentDefinition,
+				parentNode = document,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedParentType = queryType,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentDefinition.nameNode,
+				parentNode = fragmentDefinition,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedParentType = queryType,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentTypeCondition,
+				parentNode = fragmentDefinition,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedParentType = queryType,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentTypeCondition.nameNode,
+				parentNode = fragmentTypeCondition,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedParentType = queryType,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = fragmentSelectionSet,
+				parentNode = fragmentDefinition,
+				relatedFragmentDefinition = fragmentDefinition,
+				relatedParentType = queryType,
+				relatedSelectionSet = fragmentSelectionSet,
+			),
+			// An inline fragment clears `relatedFragmentDefinition`, so nothing below it belongs to the fragment
+			// definition it is written in.
+			CapturedElement(
+				node = inlineFragmentSelection,
+				parentNode = fragmentSelectionSet,
+				relatedParentType = queryType,
+				relatedSelection = inlineFragmentSelection,
+				relatedSelectionSet = fragmentSelectionSet,
+				relatedType = queryType,
+			),
+			CapturedElement(
+				node = inlineFragmentSelectionSet,
+				parentNode = inlineFragmentSelection,
+				relatedParentSelectionSet = fragmentSelectionSet,
+				relatedParentType = queryType,
+				relatedSelection = inlineFragmentSelection,
+				relatedSelectionSet = inlineFragmentSelectionSet,
+			),
+			CapturedElement(
+				node = fragmentFieldSelection,
+				parentNode = inlineFragmentSelectionSet,
+				relatedFieldDefinition = fieldDefinition,
+				relatedFieldSelection = fragmentFieldSelection,
+				relatedParentSelectionSet = fragmentSelectionSet,
+				relatedParentType = queryType,
+				relatedSelection = fragmentFieldSelection,
+				relatedSelectionSet = inlineFragmentSelectionSet,
+				relatedType = nonNullStringType,
+			),
+			CapturedElement(
+				node = fragmentFieldSelection.nameNode,
+				parentNode = fragmentFieldSelection,
+				relatedFieldDefinition = fieldDefinition,
+				relatedFieldSelection = fragmentFieldSelection,
+				relatedParentSelectionSet = fragmentSelectionSet,
+				relatedParentType = queryType,
+				relatedSelection = fragmentFieldSelection,
+				relatedSelectionSet = inlineFragmentSelectionSet,
+				relatedType = nonNullStringType,
+			),
+		)
+
+		// Two context members are only ever populated by a fragment and by a nested selection set. Without them in the
+		// fixture the golden above would assert them absent everywhere and pass however broken they were.
+		assertTrue(
+			actualElements.any { it.relatedFragmentDefinition !== null },
+			"The fixture must reach a node with a related fragment definition.",
+		)
+		assertTrue(
+			actualElements.any { it.relatedParentSelectionSet !== null },
+			"The fixture must reach a node with a related parent selection set.",
 		)
 
 		assertEquals(expected = expectedElements, actual = actualElements)
@@ -472,7 +603,7 @@ class VisitorContextTest {
 		val schema = GSchema.parse("type Query { field: String }").valueWithoutErrorsOrThrow()
 
 		val parentSelectionSets = mutableListOf<GSelectionSet?>()
-		val visitor = object : Visitor<Unit, VisitorContext>() {
+		val visitor = object : Visitor<VisitorContext>() {
 
 			override fun onNode(node: GNode, data: VisitorContext, visit: Visit) {
 				if (node is GSelectionSet) {
@@ -512,20 +643,20 @@ class VisitorContextTest {
 			if (this === other) return true
 			if (other !is CapturedElement) return false
 
-			if (!node.equalsNode(other.node)) return false
-			if (!parentNode.equalsNode(other.parentNode)) return false
-			if (!relatedArgumentDefinition.equalsNode(other.relatedArgumentDefinition)) return false
-			if (!relatedDirective.equalsNode(other.relatedDirective)) return false
-			if (!relatedDirectiveDefinition.equalsNode(other.relatedDirectiveDefinition)) return false
-			if (!relatedFieldDefinition.equalsNode(other.relatedFieldDefinition)) return false
-			if (!relatedFieldSelection.equalsNode(other.relatedFieldSelection)) return false
-			if (!relatedFragmentDefinition.equalsNode(other.relatedFragmentDefinition)) return false
-			if (!relatedOperationDefinition.equalsNode(other.relatedOperationDefinition)) return false
-			if (!relatedParentSelectionSet.equalsNode(other.relatedParentSelectionSet)) return false
-			if (!relatedParentType.equalsNode(other.relatedParentType)) return false
-			if (!relatedSelection.equalsNode(other.relatedSelection)) return false
-			if (!relatedSelectionSet.equalsNode(other.relatedSelectionSet)) return false
-			if (!relatedType.equalsNode(other.relatedType)) return false
+			if (node !== other.node) return false
+			if (parentNode !== other.parentNode) return false
+			if (relatedArgumentDefinition !== other.relatedArgumentDefinition) return false
+			if (relatedDirective !== other.relatedDirective) return false
+			if (relatedDirectiveDefinition !== other.relatedDirectiveDefinition) return false
+			if (relatedFieldDefinition !== other.relatedFieldDefinition) return false
+			if (relatedFieldSelection !== other.relatedFieldSelection) return false
+			if (relatedFragmentDefinition !== other.relatedFragmentDefinition) return false
+			if (relatedOperationDefinition !== other.relatedOperationDefinition) return false
+			if (relatedParentSelectionSet !== other.relatedParentSelectionSet) return false
+			if (!relatedParentType.equalsResolvedType(other.relatedParentType)) return false
+			if (relatedSelection !== other.relatedSelection) return false
+			if (relatedSelectionSet !== other.relatedSelectionSet) return false
+			if (!relatedType.equalsResolvedType(other.relatedType)) return false
 
 			return true
 		}
@@ -553,7 +684,7 @@ class VisitorContextTest {
 		val elements = mutableListOf<CapturedElement>()
 	}
 
-	private class CapturingVisitor : Visitor.Hierarchical<Unit, CapturingContext>() {
+	private class CapturingVisitor : Visitor.Hierarchical<CapturingContext>() {
 
 		override fun onAny(node: GNode, data: CapturingContext, visit: Visit) {
 			data.elements += CapturedElement(
@@ -574,4 +705,18 @@ class VisitorContextTest {
 			)
 		}
 	}
+}
+
+/**
+ * Compares two resolved types, matching list and non-null wrappers by shape and everything else by identity.
+ *
+ * A wrapper cannot be held to identity: `GSchema.resolveType` builds a fresh one on every call rather than handing out
+ * a node of the schema document, so no two resolutions of `String!` are ever the same object. The named type at the
+ * bottom of the wrappers does come out of the schema's type map and is held to identity.
+ */
+private fun GType?.equalsResolvedType(other: GType?): Boolean = when {
+	this === other -> true
+	this is GListType && other is GListType -> elementType.equalsResolvedType(other.elementType)
+	this is GNonNullType && other is GNonNullType -> nullableType.equalsResolvedType(other.nullableType)
+	else -> false
 }

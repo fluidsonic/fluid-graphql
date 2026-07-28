@@ -9,7 +9,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.10 — Input Objects
+// GraphQL Spec — Input Objects
+// https://spec.graphql.org/draft/#sec-Input-Objects
 class InputObjectTypeTests {
 
 	@Test

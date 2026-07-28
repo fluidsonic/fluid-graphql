@@ -5,7 +5,7 @@ import kotlinx.coroutines.coroutineScope
 
 internal object DefaultSelectionSetExecutor {
 
-	// https://graphql.github.io/graphql-spec/June2018/#CollectFields()
+	// https://spec.graphql.org/draft/#CollectFields()
 	private fun collectFieldSelections(
 		selectionSet: GSelectionSet,
 		parentType: GObjectType,
@@ -33,7 +33,7 @@ internal object DefaultSelectionSetExecutor {
 		return GResult.success(fieldSelectionsByResponseKey)
 	}
 
-	// https://graphql.github.io/graphql-spec/June2018/#CollectFields()
+	// https://spec.graphql.org/draft/#CollectFields()
 	private fun collectFieldSelections(
 		selection: GSelection,
 		parentType: GObjectType,
@@ -106,10 +106,12 @@ internal object DefaultSelectionSetExecutor {
 		}
 	}
 
-	// https://graphql.github.io/graphql-spec/June2018/#DoesFragmentTypeApply()
+	// https://spec.graphql.org/draft/#DoesFragmentTypeApply()
 	private fun doesFragmentTypeApply(fragmentType: GType, to: GObjectType) = to.isSubtypeOf(fragmentType)
 
-	// https://graphql.github.io/graphql-spec/June2018/#ExecuteSelectionSet()
+	// Composes https://spec.graphql.org/draft/#CollectFields() with
+	// https://spec.graphql.org/draft/#ExecuteCollectedFields(). The draft's `ExecuteCollectedFields` receives an
+	// already-collected field map; this takes the enclosing selection set and collects it first.
 	suspend fun execute(
 		selectionSet: GSelectionSet,
 		parent: Any,
@@ -156,6 +158,8 @@ internal object DefaultSelectionSetExecutor {
 		}
 	}
 
+	// The serial counterpart of [execute], so it composes the same two algorithms.
+	// https://spec.graphql.org/draft/#sec-Normal-and-Serial-Execution
 	suspend fun executeSerially(
 		selectionSet: GSelectionSet,
 		parent: Any,

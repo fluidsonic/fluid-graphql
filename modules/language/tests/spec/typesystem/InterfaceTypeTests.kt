@@ -8,7 +8,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.7 — Interfaces
+// GraphQL Spec — Interfaces
+// https://spec.graphql.org/draft/#sec-Interfaces
 class InterfaceTypeTests {
 
 	@Test

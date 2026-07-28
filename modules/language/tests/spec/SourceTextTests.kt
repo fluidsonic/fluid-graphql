@@ -6,7 +6,8 @@ import io.fluidsonic.graphql.GOperationDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// GraphQL Spec §2.1 — Source Text
+// GraphQL Spec — Source Text
+// https://spec.graphql.org/draft/#sec-Language.Source-Text
 class SourceTextTests {
 
 	@Test

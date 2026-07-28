@@ -17,7 +17,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §6.4 — Executing Fields
+// GraphQL Spec — Executing Fields
+// https://spec.graphql.org/draft/#sec-Executing-Fields
 class ExecutingFieldsTests {
 
 	// --- Basic field execution ---
@@ -216,7 +217,7 @@ class ExecutingFieldsTests {
 		// A chain of non-null positions: `value` is `String!` and errors, `inner` is `Inner!` and so cannot
 		// hold the resulting null either, so the null travels all the way to `data`. Verified against
 		// graphql@17.0.2, which answers `data: null` here and `{"inner": null}` only when `inner` is nullable.
-		// https://spec.graphql.org/draft/#sec-Handling-Field-Errors
+		// https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
 		val schema = GraphQL.schema {
 			val Inner by type
 
@@ -235,7 +236,7 @@ class ExecutingFieldsTests {
 		val executor = GExecutor.default(schema = schema)
 		val result = executor.serializeResult(executor.execute("{ inner { value } }"))
 
-		assertTrue(result.containsKey("data"), "a field error keeps the 'data' key: $result")
+		assertTrue(result.containsKey("data"), "an execution error keeps the 'data' key: $result")
 		assertNull(result["data"])
 		assertNotNull(result["errors"])
 	}

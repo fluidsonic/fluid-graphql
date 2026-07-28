@@ -8,7 +8,7 @@ class ArgumentExistenceRuleTest {
 	@Test
 	fun testAcceptsKnownArgument() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -26,7 +26,7 @@ class ArgumentExistenceRuleTest {
 	@Test
 	fun testAcceptsKnownInputField() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -45,7 +45,7 @@ class ArgumentExistenceRuleTest {
 	@Test
 	fun testIgnoresObjectValueFieldsOfScalar() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = emptyList(),
 			document = """
 				|{
@@ -65,7 +65,7 @@ class ArgumentExistenceRuleTest {
 	@Test
 	fun testRejectsUnknownArgument() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = listOf(
 				"""
 					Unknown argument 'noSuchArgument' for field 'Query.id'.
@@ -113,7 +113,7 @@ class ArgumentExistenceRuleTest {
 	@Test
 	fun testRejectsUnknownInputField() {
 		assertValidationRule(
-			rule = ArgumentExistenceRule,
+			rule = ::ArgumentExistenceRule,
 			errors = listOf(
 				"""
 					Field 'noSuchArgument' is not defined by type 'Input'.
@@ -140,6 +140,7 @@ class ArgumentExistenceRuleTest {
 				|}
 			""",
 			schema = """
+				|scalar Scalar
 				|input Input { scalar: Scalar }
 				|type Query {
 				|   id(input: Input): ID

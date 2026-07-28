@@ -3,13 +3,14 @@ package testing
 import io.fluidsonic.graphql.VariablesInAllowedPositionRule
 import kotlin.test.Test
 
-// GraphQL Spec §5.8.5 — All Variable Usages Are Allowed
+// GraphQL Spec — All Variable Usages Are Allowed
+// https://spec.graphql.org/draft/#sec-All-Variable-Usages-Are-Allowed
 class Sec5_8_5_VariableUsagesAllowedTests {
 
 	@Test
 	fun testAcceptsVariableWithCompatibleType() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: Int) { field(arg: ${'$'}x) }
@@ -23,7 +24,7 @@ class Sec5_8_5_VariableUsagesAllowedTests {
 	@Test
 	fun testRejectsVariableWithIncompatibleType() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' of type 'String' cannot be used as an argument of type 'Int'.
@@ -49,7 +50,7 @@ class Sec5_8_5_VariableUsagesAllowedTests {
 	@Test
 	fun testAcceptsNullableVariableForNullableArg() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = emptyList(),
 			document = """
 				|query Q(${'$'}x: String) { field(arg: ${'$'}x) }
@@ -63,7 +64,7 @@ class Sec5_8_5_VariableUsagesAllowedTests {
 	@Test
 	fun testRejectsNullableVariableForNonNullArg() {
 		assertValidationRule(
-			rule = VariablesInAllowedPositionRule,
+			rule = ::VariablesInAllowedPositionRule,
 			errors = listOf(
 				"""
 				Variable '${'$'}x' of type 'String' cannot be used as an argument of type 'String!'.

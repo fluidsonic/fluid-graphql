@@ -8,7 +8,7 @@ class OperationDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testAcceptsUniqueOperationNames() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q1 { id: ID }
@@ -22,7 +22,7 @@ class OperationDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testIgnoresAnonymousOperations() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q1 { id: ID }
@@ -39,7 +39,7 @@ class OperationDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testRejectsDuplicateOperationNames() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 					The document must not contain multiple operations with the same name 'q'.
@@ -73,7 +73,7 @@ class OperationDefinitionNameExclusivityRuleTest {
 	@Test
 	fun testReportsAllProblematicOperations() {
 		assertValidationRule(
-			rule = OperationDefinitionNameExclusivityRule,
+			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = listOf(
 				"""
 					The document must not contain multiple operations with the same name 'q'.

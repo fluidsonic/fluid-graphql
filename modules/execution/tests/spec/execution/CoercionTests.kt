@@ -12,7 +12,9 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-// GraphQL Spec §6.4 — Input/Output Coercion
+// GraphQL Spec — Coercing Field Arguments and Coercing Results
+// https://spec.graphql.org/draft/#sec-Coercing-Field-Arguments
+// https://spec.graphql.org/draft/#sec-Value-Completion.Coercing-Results
 class CoercionTests {
 
 	// --- Input coercion (argument values passed to resolvers) ---

@@ -7,7 +7,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-// GraphQL Spec §2.4 — Operations
+// GraphQL Spec — Operations
+// https://spec.graphql.org/draft/#sec-Language.Operations
 class OperationTests {
 
 	@Test

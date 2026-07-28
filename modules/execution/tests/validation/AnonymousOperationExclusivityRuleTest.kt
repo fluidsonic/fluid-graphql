@@ -8,7 +8,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testAcceptsZeroOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = "fragment f on Query { id: ID }",
 			schema = "type Query { id: ID }",
@@ -18,7 +18,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testAcceptsOneNamedOperation() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q { id: ID }
@@ -31,7 +31,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testAcceptsOneAnonymousOperation() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|{ id: ID }
@@ -44,7 +44,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testAcceptsTwoNamedOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|query q1 { id: ID }
@@ -58,7 +58,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testRejectsTwoAnonymousOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain more than one operation if it contains an anonymous operation.
@@ -87,7 +87,7 @@ class AnonymousOperationExclusivityRuleTest {
 	@Test
 	fun testRejectsOneAnonymousAndOneNamedOperations() {
 		assertValidationRule(
-			rule = AnonymousOperationExclusivityRule,
+			rule = ::AnonymousOperationExclusivityRule,
 			errors = listOf(
 				"""
 				The document must not contain more than one operation if it contains an anonymous operation.

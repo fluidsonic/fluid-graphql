@@ -13,7 +13,7 @@
  * The document is parsed and then executed WITHOUT validation, so that coercion — not the validator —
  * decides every cell. The shipped `execute(documentSource)` pipeline would reject most of the rejected
  * literals earlier, as request errors; see `ValueValidityMatrixTests` for that table. Because coercion
- * runs during field execution, its failures here are FIELD errors: the "data" key stays present and the
+ * runs during field execution, its failures here are EXECUTION errors: the "data" key stays present and the
  * field is null. The `echo` resolver returns a *rendering* of the coerced argument so that the value
  * never passes back through output coercion.
  *

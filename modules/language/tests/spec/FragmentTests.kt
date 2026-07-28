@@ -11,7 +11,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §2.9 — Fragments
+// GraphQL Spec — Fragments
+// https://spec.graphql.org/draft/#sec-Language.Fragments
 class FragmentTests {
 
 	@Test

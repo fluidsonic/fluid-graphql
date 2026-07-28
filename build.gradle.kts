@@ -1,6 +1,7 @@
 import dev.detekt.gradle.extensions.DetektExtension
 import io.fluidsonic.gradle.fluidLibrary
 import io.fluidsonic.gradle.fluidLibraryModule
+import kotlinx.kover.gradle.plugin.dsl.KoverProjectExtension
 import kotlinx.validation.ApiValidationExtension
 
 buildscript {
@@ -20,6 +21,7 @@ plugins {
 	id("io.fluidsonic.gradle") version "4.1.0"
 	id("org.jlleitschuh.gradle.ktlint") version "14.2.0" apply false
 	id("dev.detekt") version "2.0.0-alpha.5" apply false
+	id("org.jetbrains.kotlinx.kover") version "0.9.9" apply false
 }
 
 apply(plugin = "binary-compatibility-validator")
@@ -94,7 +96,7 @@ tasks.matching { it.name == "check" }.configureEach {
 	dependsOn("checkApiDumpExcludesInternalApi")
 }
 
-fluidLibrary(name = "graphql", version = "0.19.0") {
+fluidLibrary(name = "graphql", version = "0.20.0") {
 	allModules {
 		language {
 			withExperimentalApi("io.fluidsonic.graphql.InternalGraphqlApi")
@@ -112,6 +114,46 @@ fluidLibraryModule(description = "A Kotlin/JVM GraphQL library") {
 		}
 
 		jvm()
+	}
+}
+
+// The measured line coverage of each module, rounded down: a ratchet, not a target. Every value was read off
+// `./gradlew :<module>:koverLog` at the time it was written, so raising one means re-measuring — never guessing.
+// `koverVerify` runs as part of `check`, so a change that drops a module below its floor fails the build.
+val minimumLineCoveragePercentByModule = mapOf(
+	"fluid-graphql-dsl" to 61,
+
+	// The highest of the three floors, and no single justification covers what is still uncovered — it is spread
+	// over more than two dozen files. Two groups dominate: 29 lines build the `error(...)` message of the
+	// `validationError` helpers in `NodeInputConverter` and `VariableInputConverter`, which only a document nobody
+	// validated could reach; another 20 are the whole `GExecutorContextExtensionSet` path for a set that actually
+	// holds an extension — its `Builder`, the non-empty implementation and `isNotEmpty()` — which no test uses.
+	// The remainder is a long tail of one- and two-line leftovers. Re-measure with `koverXmlReport` before
+	// restating any of this; `koverLog` alone gives only the percentage.
+	"fluid-graphql-execution" to 93,
+
+	"fluid-graphql-language" to 84,
+)
+
+// Kover goes on the three modules only, not on the root project: the root is the umbrella artifact whose only
+// source is `Dummy.kt` and which has no tests at all, so a coverage rule there could only ever measure nothing.
+subprojects {
+	apply(plugin = "org.jetbrains.kotlinx.kover")
+
+	configure<KoverProjectExtension> {
+		reports {
+			verify {
+				rule {
+					minBound(minimumLineCoveragePercentByModule.getValue(name))
+				}
+			}
+		}
+	}
+
+	// Kover does not wire its verification into `check` itself. `check` is contributed by the Kotlin plugin after
+	// this block runs, so bind lazily by name — same as `checkApiDumpExcludesInternalApi` above.
+	tasks.matching { it.name == "check" }.configureEach {
+		dependsOn("koverVerify")
 	}
 }
 

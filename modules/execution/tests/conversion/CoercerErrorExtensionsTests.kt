@@ -67,7 +67,7 @@ class CoercerErrorExtensionsTests {
 	}
 
 	// The third input path. A variable is coerced before execution begins, so this failure is a request
-	// error rather than a field error — but what the client learns about *why* must not depend on that.
+	// error rather than an execution error — but what the client learns about *why* must not depend on that.
 	@Test
 	fun variablePath_keepsTheCoercersExtensions() = runTest {
 		val executor = GExecutor.default(schema = schemaWithRaisingCoercer())

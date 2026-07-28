@@ -1,17 +1,17 @@
 package io.fluidsonic.graphql
 
-internal object ObjectFieldExistenceRule : ValidationRule.Singleton() {
+internal class ObjectFieldExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
-	override fun onArgument(argument: GArgument, data: ValidationContext, visit: Visit) {
-		val parentType = data.relatedParentType as? GInputObjectType
+	override fun onArgument(argument: GArgument, visit: GValidationVisit) {
+		val parentType = context.relatedParentType as? GInputObjectType
 			?: return // Cannot validate unknown or incorrect type.
 
-		val argumentDefinition = data.relatedArgumentDefinition
+		val argumentDefinition = context.relatedArgumentDefinition
 		if (argumentDefinition !== null) {
 			return // Field exists.
 		}
 
-		data.reportError(
+		context.reportError(
 			message = "Unknown field '${argument.name}' for ${parentType.kind} type '${parentType.name}'.",
 			nodes = listOf(argument.nameNode, parentType.nameNode),
 		)

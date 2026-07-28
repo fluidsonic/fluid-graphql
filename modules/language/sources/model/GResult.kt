@@ -6,7 +6,8 @@ package io.fluidsonic.graphql
  * A [Success] carries a [Value] and an optional list of non-fatal errors.
  * A [Failure] has no value and at least one error.
  *
- * Use the companion factory functions [GResult.success] and [GResult.failure] to create instances.
+ * Both cases are public so that a `when` over them can be exhaustive, but neither can be constructed directly:
+ * use the companion factory functions [GResult.success] and [GResult.failure].
  * Use extension functions like [mapValue], [flatMapValue], [ifErrors], and [flatten] to transform results.
  */
 public sealed class GResult<out Value>(public val errors: List<GError>) {
@@ -53,12 +54,28 @@ public sealed class GResult<out Value>(public val errors: List<GError>) {
 			failure(exception.errors)
 		}
 
+		/**
+		 * Returns a [Failure] carrying [errors].
+		 *
+		 * @throws IllegalArgumentException if [errors] is empty — a failure with no error is not representable, and
+		 *   a success that merely carries errors is [success] with a non-empty `errors`.
+		 */
 		public fun failure(errors: List<GError>): GResult<Nothing> = Failure(errors)
 
+		/** Returns a [Failure] carrying [error] as its only error. */
 		public fun failure(error: GError): GResult<Nothing> = Failure(error)
 
+		/** Returns a [Success] with no value and no errors, for an operation that only reports failure. */
 		public fun success(): GResult<Nothing?> = success(value = null)
 
+		/**
+		 * Returns a [Success] carrying [value], plus any [errors] that did not prevent it from being produced.
+		 *
+		 * A success with non-empty [errors] is still a success: [valueOrNull] and [valueOrThrow] hand the value over
+		 * regardless, and only `valueWithoutError…` treats those errors as disqualifying.
+		 *
+		 * @throws IllegalArgumentException if [value] is itself a [GResult].
+		 */
 		@Suppress("UNCHECKED_CAST")
 		public fun <Value> success(value: Value, errors: List<GError> = emptyList()): GResult<Value> = when {
 			(value as Any?) == null && errors.isEmpty() -> nullResult as Success<Value>
@@ -66,35 +83,47 @@ public sealed class GResult<out Value>(public val errors: List<GError>) {
 		}
 	}
 
-	@PublishedApi
-	internal class Failure(errors: List<GError>) : GResult<Nothing>(errors = errors) {
+	/**
+	 * A result that has no value, carrying the at least one [errors] that prevented one from being produced.
+	 *
+	 * Public so that a `when` over this sealed hierarchy can be exhaustive: the class was `@PublishedApi internal`,
+	 * which put it in the published *binary* interface — the API dump has always listed it — while the compiler
+	 * refused a consumer naming it, leaving a public sealed type with no way to tell its two cases apart. Constructed
+	 * only through [GResult.failure], which is why the constructors stay internal.
+	 */
+	public class Failure internal constructor(errors: List<GError>) : GResult<Nothing>(errors = errors) {
 
 		init {
 			require(errors.isNotEmpty()) { "'errors' must not be empty in the failure case." }
 		}
 
-		constructor(error: GError) :
+		internal constructor(error: GError) :
 			this(listOf(error))
 
-		override fun equals(other: Any?) = this === other || (other is Failure && errors == other.errors)
+		override fun equals(other: Any?): Boolean = this === other || (other is Failure && errors == other.errors)
 
-		override fun hashCode() = errors.hashCode()
+		override fun hashCode(): Int = errors.hashCode()
 
-		override fun toString() = "Failure($errors)"
+		override fun toString(): String = "Failure($errors)"
 	}
 
-	@PublishedApi
-	internal class Success<Value>(val value: Value, errors: List<GError> = emptyList()) : GResult<Value>(errors = errors) {
+	/**
+	 * A result carrying a [value], plus any [errors] that did not prevent it from being produced.
+	 *
+	 * Public for the same reason as [Failure], and with an internal constructor for the same reason: [GResult.success]
+	 * interns the value-less case, which a public constructor would let a caller bypass.
+	 */
+	public class Success<Value> internal constructor(public val value: Value, errors: List<GError> = emptyList()) : GResult<Value>(errors = errors) {
 
 		init {
 			require(value !is GResult<*>) { "A GResult cannot be the value of another GResult." }
 		}
 
-		override fun equals(other: Any?) = this === other || (other is Success<*> && value == other.value && errors == other.errors)
+		override fun equals(other: Any?): Boolean = this === other || (other is Success<*> && value == other.value && errors == other.errors)
 
-		override fun hashCode() = value.hashCode() xor errors.hashCode()
+		override fun hashCode(): Int = value.hashCode() xor errors.hashCode()
 
-		override fun toString() = buildString {
+		override fun toString(): String = buildString {
 			append("Success(")
 			append(value)
 

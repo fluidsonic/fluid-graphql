@@ -7,12 +7,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// A corpus run through the real `Validator` via the public `GDocument.validate(schema)`, rather than through
-// `assertValidationRule`, which runs a single rule against a fresh context and never touches `Validator` at all.
+// A corpus run through the public `GDocument.validate(schema)` with the *whole* rule set, rather than through
+// `assertValidationRule`, which runs the rule under test alone.
 //
-// This exists to catch a refactor of the shared traversal silently disabling validation. Almost every other
-// validation test would stay green in that case: the per-rule tests bypass `Validator`, and the one test that
-// does use it asserts an empty error list, so it passes when nothing runs.
+// This exists to catch a refactor of the shared traversal silently disabling validation for the rules it does not
+// run in isolation — a defect the per-rule tests cannot see, since each of them only ever puts one rule on the
+// traversal.
 //
 // Each case pins the exact set of messages the whole rule set produces, compared as a sorted set — the order in
 // which rules fire is deliberately not pinned, because reorganising the traversal is expected to change it.
@@ -99,11 +99,12 @@ class ValidatorCorpusTest {
 // Message fragments unique to each rule whose output depends on `VisitorContext` resolving a type, a field
 // definition, an argument definition or a parent node.
 //
-// Verified to bite: replacing `Validator`'s per-rule `contextualize(context)` with the plausible-looking
-// `map { it.provide() }.parallelize().contextualize(context)` — which typechecks, and advances the context only
-// for the root node — silences every rule below except `SelectionUnambiguityRule`, while twelve
+// Verified to bite: replacing `Validator`'s `parallelizeContextualized()` — which advances the `VisitorContext`
+// exactly once per node, before the first rule sees that node — with the plausible-looking
+// `parallelize().contextualize(context)` silences every rule below except `SelectionUnambiguityRule`, while twelve
 // context-independent rules keep firing and one starts reporting phantom errors. A corpus made only of those
-// twelve would have stayed green.
+// twelve would have stayed green. The trap typechecks: `ParallelVisitor` drives the traversal itself, so an outer
+// contextualizing visitor only ever sees the root node and every deeper node is validated against the root's state.
 //
 // `SelectionUnambiguityRule` survives that trap and is therefore NOT a canary: it resolves types itself through
 // `data.schema`, and since it tolerates an unresolvable parent type (matching upstream) it still finds argument

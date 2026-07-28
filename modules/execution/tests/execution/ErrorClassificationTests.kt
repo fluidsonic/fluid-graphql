@@ -2,6 +2,7 @@ package testing
 
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GError
+import io.fluidsonic.graphql.GErrorException
 import io.fluidsonic.graphql.GExecutor
 import io.fluidsonic.graphql.GFieldResolver
 import io.fluidsonic.graphql.GSchema
@@ -31,7 +32,7 @@ import kotlin.test.fail
 //  - from a **caller of an internal API** (an empty selection list, `unwrap()` on a variable
 //    reference) → **Group A, throw**. No upstream analogue; nothing a client can reach.
 //  - from the **document or the variable values** (a variable's declared type, an argument literal, a
-//    variable value) → **Group B, a `GError` in the response**, request error or field error per the
+//    variable value) → **Group B, a `GError` in the response**, request error or execution error per the
 //    spec.
 //
 // Group A throws `IllegalStateException`/`IllegalArgumentException` and travels straight out of
@@ -131,19 +132,29 @@ class ErrorClassificationTests {
 		assertEquals(actual = exception.message, expected = "Resolver of field 'Query.foo' cannot delegate resolution any further.")
 	}
 
-	// A field declaring a type the schema does not define cannot even be built upstream:
-	// `buildSchema('type Query { foo: Undefined }')` throws `Unknown type "Undefined".`
+	// A type reference naming no definition is refused while the schema is *built* — matching graphql-js, whose
+	// `buildSchema('type Query { foo: Undefined }')` throws `Unknown type "Undefined".` too. So this defect can
+	// never reach execution at all, which is the strongest form of Group A: there is no response to leak into.
+	// The executor's and introspection's own "cannot resolve type" guards survive as unreachable invariants;
+	// the per-shape coverage of the refusal lives in `SchemaTypeReferenceTests` in the language module.
 	@Test
-	fun testUnresolvableFieldType_throws() = runTest {
-		val schema = GSchema.parse("type Query { foo: Undefined }").valueOrThrow()
+	fun testUnresolvableTypeIsRefusedBeforeExecution() {
+		for (sdl in listOf(
+			"type Query { foo: Undefined }",
+			"type Query { foo(arg: Undefined): String }",
+			"type Query implements Undefined { foo: String }",
+		)) {
+			val exception = assertFailsWith<GErrorException>("expected $sdl to be refused") {
+				GSchema.parse(sdl).valueOrThrow()
+			}
 
-		val exception = assertFailsWith<IllegalStateException> {
-			execute(schema, "{ foo }")
+			assertEquals(actual = exception.errors.map { it.message }, expected = listOf("Unknown type \"Undefined\"."))
 		}
-
-		assertEquals(actual = exception.message, expected = "Cannot resolve type 'Undefined' of field 'foo' in 'Query'.")
 	}
 
+	// A field typed with an input type builds fine — the reference resolves — so the defect survives to
+	// `execute`, which asserts the schema is valid first and throws. graphql-js does the same, and the message is
+	// its wording verbatim.
 	@Test
 	fun testInputObjectAsOutputType_throws() = runTest {
 		val schema = GSchema.parse(
@@ -152,73 +163,16 @@ class ErrorClassificationTests {
 			|input Input { bar: String }
 			""".trimMargin(),
 		).valueOrThrow()
-		// A resolver is needed for the field to produce a value at all — the output type is only
-		// inspected once there is something to complete.
 		val executor = GExecutor.default(schema = schema, fieldResolver = GFieldResolver<Any> { mapOf("bar" to "baz") })
 		val document = GDocument.parse("{ foo { bar } }").valueOrThrow()
 
-		val exception = assertFailsWith<IllegalStateException> {
+		val exception = assertFailsWith<GErrorException> {
 			executor.execute(document)
 		}
 
-		assertEquals(actual = exception.message, expected = "Field 'Query.foo' must have an output type but has input type 'Input'.")
-	}
-
-	@Test
-	fun testUnresolvableArgumentType_throws() = runTest {
-		val schema = GSchema.parse("type Query { foo(arg: Undefined): String }").valueOrThrow()
-
-		val exception = assertFailsWith<IllegalStateException> {
-			execute(schema, """{ foo(arg: "x") }""")
-		}
-
-		assertTrue(
-			exception.message.orEmpty().startsWith(
-				"There is an error in the document. It should be validated before use:\nType 'Undefined' cannot be resolved.",
-			),
-			"unexpected message: ${exception.message}",
-		)
-	}
-
-	@Test
-	fun testIntrospectionOfUnresolvableFieldType_throws() = runTest {
-		val schema = GSchema.parse("type Query { foo: Undefined }").valueOrThrow()
-
-		val exception = assertFailsWith<IllegalStateException> {
-			execute(schema, "{ __schema { types { fields { type { name } } } } }")
-		}
-
 		assertEquals(
-			actual = exception.message,
-			expected = "Introspection cannot resolve type 'Undefined'. The schema should be validated before execution.",
-		)
-	}
-
-	@Test
-	fun testIntrospectionOfUnresolvableArgumentType_throws() = runTest {
-		val schema = GSchema.parse("type Query { foo(arg: Undefined): String }").valueOrThrow()
-
-		val exception = assertFailsWith<IllegalStateException> {
-			execute(schema, "{ __schema { types { fields { args { type { name } } } } } }")
-		}
-
-		assertEquals(
-			actual = exception.message,
-			expected = "Introspection cannot resolve type 'Undefined'. The schema should be validated before execution.",
-		)
-	}
-
-	@Test
-	fun testIntrospectionOfUnresolvableInterface_throws() = runTest {
-		val schema = GSchema.parse("type Query implements Undefined { foo: String }").valueOrThrow()
-
-		val exception = assertFailsWith<IllegalStateException> {
-			execute(schema, "{ __schema { types { interfaces { name } } } }")
-		}
-
-		assertEquals(
-			actual = exception.message,
-			expected = "Introspection cannot resolve type 'Undefined'. The schema should be validated before execution.",
+			actual = exception.errors.map { it.message },
+			expected = listOf("The type of Query.foo must be Output Type but got: Input."),
 		)
 	}
 
@@ -234,7 +188,7 @@ class ErrorClassificationTests {
 	// --- Group B — client errors are returned in the result.
 
 	// Which concrete type a runtime value has depends entirely on what the resolver returned, so this
-	// is a field error. graphql@17.0.2 answers `{"data":{"pet":null}}` plus
+	// is an execution error. graphql@17.0.2 answers `{"data":{"pet":null}}` plus
 	// `Abstract type "Pet" must resolve to an Object type at runtime …`.
 	@Test
 	fun testUnresolvableAbstractTypeForRuntimeValue_returnsErrors() = runTest {
@@ -390,7 +344,7 @@ class ErrorClassificationTests {
 		assertTrue(!serialized.containsKey("data"), "expected the 'data' key to be absent but got: $serialized")
 	}
 
-	// A resolver raising a GError directly stays a field error — the executor never reclassifies it.
+	// A resolver raising a GError directly stays an execution error — the executor never reclassifies it.
 	@Test
 	fun testFieldResolverError_staysAFieldError() = runTest {
 		val schema = GraphQL.schema {

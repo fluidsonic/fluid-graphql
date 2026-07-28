@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.5.6 — Fragment Cycles
+// GraphQL Spec — Fragment Spreads Must Not Form Cycles
+// https://spec.graphql.org/draft/#sec-Fragment-Spreads-Must-Not-Form-Cycles
 class Sec5_5_6_FragmentCyclesTests {
 
 	@Test
 	fun testAcceptsFragmentWithNoCycles() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...fragA } }
@@ -28,7 +29,7 @@ class Sec5_5_6_FragmentCyclesTests {
 	@Test
 	fun testRejectsDirectCycle() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = listOf(
 				"""
 				Fragment 'fragA' cannot recursively reference itself.
@@ -53,7 +54,7 @@ class Sec5_5_6_FragmentCyclesTests {
 	@Test
 	fun testRejectsTransitiveCycle() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = listOf(
 				"""
 					Fragment 'fragA' cannot recursively reference itself through 'fragB'.
@@ -85,7 +86,7 @@ class Sec5_5_6_FragmentCyclesTests {
 	@Test
 	fun testRejectsLongCycle() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = listOf(
 				"""
 					Fragment 'fragA' cannot recursively reference itself through 'fragB' -> 'fragC'.
@@ -124,7 +125,7 @@ class Sec5_5_6_FragmentCyclesTests {
 	@Test
 	fun testAcceptsFragmentUsedMultipleTimesNoCycle() {
 		assertValidationRule(
-			rule = FragmentCycleDetectionRule,
+			rule = ::FragmentCycleDetectionRule,
 			errors = emptyList(),
 			document = """
 				|{ dog { ...fragA ...fragA } }

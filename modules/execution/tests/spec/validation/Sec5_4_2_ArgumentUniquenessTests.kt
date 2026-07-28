@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.4.2 — Argument Uniqueness
+// GraphQL Spec — Argument Uniqueness
+// https://spec.graphql.org/draft/#sec-Argument-Uniqueness
 class Sec5_4_2_ArgumentUniquenessTests {
 
 	@Test
 	fun testAcceptsUniqueArgs() {
 		assertValidationRule(
-			rule = ArgumentUniquenessRule,
+			rule = ::ArgumentUniquenessRule,
 			errors = emptyList(),
 			document = """
 				|{ field(a: 1, b: 2) }
@@ -25,7 +26,7 @@ class Sec5_4_2_ArgumentUniquenessTests {
 	@Test
 	fun testRejectsDuplicateArgs() {
 		assertValidationRule(
-			rule = ArgumentUniquenessRule,
+			rule = ::ArgumentUniquenessRule,
 			errors = listOf(
 				"""
 				Argument 'a' must not occur multiple times.

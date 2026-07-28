@@ -1,15 +1,15 @@
-# Conventions for writing validation rules
+# Conventions for writing a document validation rule
 
-Unstated contracts every rule in `modules/execution/sources/validation/rules/` follows; matters when adding or modifying rules.
+Unstated contracts every rule in `modules/execution/sources/validation/rules/` follows, on top of what the `GValidationRule` and `GValidationVisitor` documentation already states; matters when adding or modifying a rule.
 
-**Stateless rules are Singletons; stateful rules need Factory.** `object X : ValidationRule.Singleton()` reuses one instance process-wide (`Validator.default` is static). Rules with mutable fields are declared `class X : ValidationRule()` with `companion object : Factory(::X)` so `Validator.validate`'s `provide()` call constructs a fresh instance per run. Nothing enforces this: a Singleton with mutable state compiles fine and leaks state across (and between concurrent) validations. `Singleton.provide()` is hidden via `@Deprecated(HIDDEN)` — not dead code.
+**Built-in rules do not use the public shape.** A shipped rule is an `internal class X(context: GValidationContext) : ValidationRule(context)` (`modules/execution/sources/validation/ValidationRule.kt` — that base supplies nothing but the `context` property). An externally contributed rule extends `GValidationVisitor` directly instead. There is no longer a singleton/factory distinction: a visitor is created per validation either way, so state in a rule is safe by construction.
 
-**All rules share ONE traversal** via `parallelizeContextualized()` — see ../language/parallel-visitor.md. `skipChildren()` prunes only the calling rule's view. `reportError()` does **not** always return: `ValidationContext.reportError` throws a private exception once `maxErrors` errors exist, unwinding the whole traversal (validation-error-limit.md), so a rule must not rely on code after it running. `ValidationContext` injects the execution module's `GSchema.fieldDefinition` extension so introspection meta-fields resolve; without it, `__typename` selections would report as nonexistent.
+**Shipping one means editing four places, two of them tests.** Declare a named `GValidationRule(::X)` handle on `GValidationRule.Companion`, list *that handle* in `specified`, add it to the hand-maintained `handles` list in `GValidationRuleHandleTest`, and add a `RuleCase` to `ValidatorRuleCoverageTest`; skipping either test fails `check` (../testing/validator-pipeline-coverage.md). Never construct the rule inline inside `specified` — callers select and drop rules by handle identity, so there must be exactly one instance. `specified` is genuinely not a `MutableList` and must stay that way: the default validator holds that same instance.
 
-**Error ownership is partitioned.** Every rule early-returns (`?: return // Cannot validate ...`) when a `related*` lookup is null; the corresponding `*ExistenceRule` solely owns that error, giving one error per root cause instead of cascades. A rule reporting on null related context breaks this.
+**Granularity convention, which nothing enforces:** a uniqueness or exclusivity violation produces one `GError` listing *every* occurrence — including the first — as location blocks, while independent violations each produce their own `GError`. Copy the shape of a neighbouring `…ExclusivityRule` rather than inventing one.
 
-**Granularity convention:** uniqueness/exclusivity violations produce a single GError listing every occurrence (including the first) as location blocks; independent violations each produce their own GError.
+**Introspection meta-fields resolve only because the context injects them.** `ValidationContext` passes `schema::fieldDefinition` — the execution module's extension in `modules/execution/sources/extensions/GSchema.execution.kt` — into `VisitorContext`, whose own default only consults the parent type. Without it, `__typename`, `__schema` and `__type` selections would be reported as nonexistent fields.
 
-**Post-subtree work goes in `visit.afterChildren { … }`,** never in code after `visit.visitChildren()` — under the shared traversal that call returns before the subtree is walked (../language/visitor-traversal.md). A rule registered in `Validator.default` also needs a fixture in `ValidatorRuleCoverageTest` or the build fails (../testing/validator-pipeline-coverage.md).
+A rule that resolves anything through fragment spreads has one further hard constraint — fragment-chain-traversal.md.
 
-Related: validation-rule-names.md, validation-rule-quirks.md, selection-unambiguity-rule.md.
+Related: validation-rule-names.md, validation-rule-quirks.md, selection-unambiguity-rule.md, ../language/visitor-traversal.md.

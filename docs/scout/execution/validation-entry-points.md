@@ -9,10 +9,10 @@ Which entry point validates, and what an unvalidated document does instead of er
 
 So the *same* document answers differently depending on the overload — the `documentSource` path returns request errors and `serializeResult` omits the `"data"` key entirely, while the `GDocument` path returns `{"data": {}}`. Pinned by `ValidationContractTests`; a comparison that mixes the two produces contradictory conclusions.
 
-**Schema validation splits the same way, with a different failure mode.** Both paths check the schema on every request; `GSchema.validate()` memoizes into `validationErrors`, so only the first pays. The `documentSource` path turns schema errors into request errors in the result, while the `GDocument` path calls `schema.assertValid()` *outside* its `catch`, so a broken schema escapes as a thrown `GErrorException`. A code comment states this mirrors upstream and is deliberate: a broken schema is not something a client can cause.
+**Schema validation splits the same way, with a different failure mode.** Both paths check the schema on every request, but the `documentSource` path turns schema errors into request errors in the result while the `GDocument` path lets them escape as a thrown `GErrorException` — see ../language/schema-validation.md.
 
 An unvalidated document does not error for what validation would have caught: an unknown field, a spread of an undefined fragment, and an unresolvable type condition are all **skipped**, leaving the response key absent rather than present-and-null. Two mechanisms do it: an unknown field selection yields the shared `NoValue` sentinel (`modules/execution/sources/utility/NoValue.kt`) from `DefaultFieldSelectionExecutor.executeField`, which `isAbsent` filters out of the result map, while the fragment cases return early during `collectFieldSelections` in `DefaultSelectionSetExecutor`. Pinned by `modules/execution/tests/execution/SkippedSelectionTests.kt`.
 
-`GDocument.validate(schema)` (`modules/execution/sources/extensions/GDocument.execution.kt`) flags every error it returns as `isRequestError`, and caps the result at 101 errors with no way to change that — see validation-error-limit.md.
+`GDocument.validate(schema)` (`modules/execution/sources/extensions/GDocument.execution.kt`) flags every error it returns as `isRequestError` and caps the result at 101 errors; the overload taking `maxErrors` lifts the cap, but no `execute` overload passes it — see validation-error-limit.md.
 
-Related: error-classification.md, error-channels.md, validation-error-limit.md, ../spec/graphql-js-parity.md.
+Related: error-classification.md, error-channels.md, validation-error-limit.md, ../language/schema-validation.md, ../spec/graphql-js-parity.md.

@@ -7,7 +7,8 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §3.5 — Scalars
+// GraphQL Spec — Scalars
+// https://spec.graphql.org/draft/#sec-Scalars
 class ScalarTypeTests {
 
 	@Test

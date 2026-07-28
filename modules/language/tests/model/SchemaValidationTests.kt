@@ -115,22 +115,139 @@ class SchemaValidationTests {
 		)
 	}
 
-	// Upstream reports "Type Obj must define one or more fields." here. fluid deliberately does not — the
-	// "must define one or more members" rule family is not implemented; see the KDoc of `GSchema.validate`.
+	// One object type may not serve as two root operation types: a client could not tell which operation a
+	// selection belongs to.
 	@Test
-	fun emptyTypeDefinitions_areAcceptedForNow() {
-		val schema = schemaOf("type Query { x: Int } type Obj")
-
-		assertEquals(actual = schema.validate(), expected = emptyList())
-	}
-
-	@Test
-	fun undeclaredTransitiveInterface_failsValidation() {
-		val schema = schemaOf("interface A { a: Int } interface B implements A { a: Int } type Query implements B { a: Int }")
+	fun oneObjectTypeAsTwoRootOperationTypes_failsValidation() {
+		val schema = schemaOf("schema { query: Q mutation: Q } type Q { x: Int }")
 
 		assertEquals(
 			actual = schema.validate().map { it.message },
-			expected = listOf("Type Query must implement A because it is implemented by B."),
+			expected = listOf("All root types must be different, \"Q\" type is used as query and mutation root types."),
+		)
+	}
+
+	// Three operations sharing one type list with a serial comma, as graphql-js's `andList` renders them.
+	@Test
+	fun oneObjectTypeAsThreeRootOperationTypes_failsValidation() {
+		val schema = schemaOf("schema { query: Q mutation: Q subscription: Q } type Q { x: Int }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("All root types must be different, \"Q\" type is used as query, mutation, and subscription root types."),
+		)
+	}
+
+	@Test
+	fun mutationAndSubscriptionSharingOneObjectType_failsValidation() {
+		val schema = schemaOf("schema { query: Q mutation: M subscription: M } type Q { x: Int } type M { y: Int }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("All root types must be different, \"M\" type is used as mutation and subscription root types."),
+		)
+	}
+
+	// Only a declaration that resolves to an object type can collide, so naming one enum twice reports two
+	// "must be Object type" errors and no collision.
+	@Test
+	fun oneNonObjectTypeAsTwoRootOperationTypes_reportsOnlyTheObjectTypeProblems() {
+		val schema = schemaOf("schema { query: E mutation: E } enum E { A }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf(
+				"Query root type must be Object type, it cannot be E.",
+				"Mutation root type must be Object type if provided, it cannot be E.",
+			),
+		)
+	}
+
+	// Root operation types are checked before anything else, so a collision precedes every type problem.
+	@Test
+	fun rootOperationTypeCollision_isReportedBeforeTypeProblems() {
+		val schema = schemaOf("schema { query: Q mutation: Q } type Q { __x: Int }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf(
+				"All root types must be different, \"Q\" type is used as query and mutation root types.",
+				"Name \"__x\" must not begin with \"__\", which is reserved by GraphQL introspection.",
+			),
+		)
+	}
+
+	@Test
+	fun emptyObjectType_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } type Obj")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Type Obj must define one or more fields."),
+		)
+	}
+
+	@Test
+	fun emptyInterfaceType_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } interface Iface")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Type Iface must define one or more fields."),
+		)
+	}
+
+	@Test
+	fun emptyInputObjectType_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } input In")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Input Object type In must define one or more fields."),
+		)
+	}
+
+	@Test
+	fun emptyUnionType_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } union Un")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Union type Un must define one or more member types."),
+		)
+	}
+
+	@Test
+	fun emptyEnumType_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } enum En")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Enum type En must define one or more values."),
+		)
+	}
+
+	@Test
+	fun emptyQueryRootType_failsValidation() {
+		val schema = schemaOf("type Query")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Type Query must define one or more fields."),
+		)
+	}
+
+	// Upstream reports the missing member before the interface problems of the very same type.
+	@Test
+	fun emptyType_reportsMissingFieldsBeforeInterfaceProblems() {
+		val schema = schemaOf("type Query { x: Int } interface I { a: Int } type T implements I")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf(
+				"Type T must define one or more fields.",
+				"Interface field I.a expected but T does not provide it.",
+			),
 		)
 	}
 

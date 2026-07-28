@@ -12,7 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// GraphQL Spec §4.3 — Field Introspection
+// GraphQL Spec — The __Field Type
+// https://spec.graphql.org/draft/#sec-The-__Field-Type
 class FieldIntrospectionTests {
 
 	@Test

@@ -5,13 +5,14 @@ import io.fluidsonic.graphql.document
 import io.fluidsonic.graphql.schema
 import kotlin.test.Test
 
-// GraphQL Spec §5.2.4 — Subscription Single Root Field
+// GraphQL Spec — Single Root Field
+// https://spec.graphql.org/draft/#sec-Single-Root-Field
 class Sec5_2_4_SubscriptionTests {
 
 	@Test
 	fun testValidSubscriptionWithSingleField() {
 		assertValidationRule(
-			rule = SubscriptionRootFieldExclusivityRule,
+			rule = ::SubscriptionRootFieldExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|subscription sub { newMessage }
@@ -26,7 +27,7 @@ class Sec5_2_4_SubscriptionTests {
 	@Test
 	fun testValidSubscriptionWithFragment() {
 		assertValidationRule(
-			rule = SubscriptionRootFieldExclusivityRule,
+			rule = ::SubscriptionRootFieldExclusivityRule,
 			errors = emptyList(),
 			document = """
 				|subscription sub { ...subFields }
@@ -42,7 +43,7 @@ class Sec5_2_4_SubscriptionTests {
 	@Test
 	fun testInvalidSubscriptionWithMultipleFields() {
 		assertValidationRule(
-			rule = SubscriptionRootFieldExclusivityRule,
+			rule = ::SubscriptionRootFieldExclusivityRule,
 			errors = listOf(
 				"""
 				Subscription operations must have exactly one root field.
@@ -69,7 +70,7 @@ class Sec5_2_4_SubscriptionTests {
 	@Test
 	fun testInvalidSubscriptionWithIntrospection() {
 		assertValidationRule(
-			rule = SubscriptionRootFieldExclusivityRule,
+			rule = ::SubscriptionRootFieldExclusivityRule,
 			errors = listOf(
 				"""
 				Subscription operations must have exactly one root field.

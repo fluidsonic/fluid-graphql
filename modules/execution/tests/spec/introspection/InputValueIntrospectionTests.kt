@@ -15,7 +15,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec §4.4 — Input Value Introspection
+// GraphQL Spec — The __InputValue Type
+// https://spec.graphql.org/draft/#sec-The-__InputValue-Type
 class InputValueIntrospectionTests {
 
 	@Test

@@ -13,7 +13,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-// GraphQL Spec §6.3 — Executing Selection Sets
+// GraphQL Spec — Executing Selection Sets
+// https://spec.graphql.org/draft/#sec-Executing-Selection-Sets
 class ExecutingSelectionSetsTests {
 
 	@Test
@@ -214,6 +215,129 @@ class ExecutingSelectionSetsTests {
 		assertEquals(expected = "Rex", actual = dogData["name"])
 	}
 
+	// `CollectSubfields()` concatenates the sub-selections of all merged fields and collects them in a single pass
+	// sharing one `visitedFragments` set, so a fragment spread under two merged fields expands only once — the same
+	// choice graphql-js `collectSubfields` makes, and one the draft's per-field formulation cannot distinguish. These
+	// are the shapes where a differing visited-set scope would surface if it were observable at all; every expectation
+	// below is the response of graphql@17.0.2 for the same schema and document.
+	// https://spec.graphql.org/draft/#CollectSubfields()
+	@Test
+	fun testCollectSubfieldsSharesVisitedFragmentsAcrossMergedFields() = runTest {
+		// A shared fragment beside a sibling selection contributes its field once, ahead of the sibling.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { x } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y", "x" to "X"),
+		)
+
+		// A fragment nested inside the shared fragment is expanded in place.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { x } } fragment F on Node { y ...G } fragment G on Node { z }",
+			expectedNode = mapOf("y" to "Y", "z" to "Z", "x" to "X"),
+		)
+
+		// The second spread is reached through two inline fragments rather than directly.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { ... on Node { ... on Node { ...F } } } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y"),
+		)
+
+		// Both spreads sit under type conditions that apply — the object type and an interface it implements.
+		assertMergedFieldResponse(
+			document = "{ a { ... on Node { ...F } } a { ... on Named { ...F } } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y"),
+		)
+
+		// One spread is inside an inline fragment, the other is named.
+		assertMergedFieldResponse(
+			document = "{ a { ... on Node { ...F } } a { ...F } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y"),
+		)
+
+		// The very same spread under both merged fields.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { ...F } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y"),
+		)
+
+		// A spread between two plain selections keeps the operation's field order.
+		assertMergedFieldResponse(
+			document = "{ a { x } a { ...F } a { z } } fragment F on Node { y }",
+			expectedNode = mapOf("x" to "X", "y" to "Y", "z" to "Z"),
+		)
+
+		// The first spread is skipped, so the second must still expand.
+		assertMergedFieldResponse(
+			document = "{ a { ...F @skip(if: true) } a { ...F } } fragment F on Node { y }",
+			expectedNode = mapOf("y" to "Y"),
+		)
+
+		// The type condition never applies, so neither spread contributes.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { x } } fragment F on Named { x }",
+			expectedNode = mapOf("x" to "X"),
+		)
+
+		// Two fragments each spreading the same inner fragment — the inner one expands once, in first position.
+		assertMergedFieldResponse(
+			document = "{ a { ...F } a { ...G } } fragment F on Node { y ...H } fragment G on Node { z ...H } fragment H on Node { w }",
+			expectedNode = mapOf("y" to "Y", "w" to "W", "z" to "Z"),
+		)
+	}
+
+	// A shared fragment spread under merged fields at differing nesting depth reaches a different parent each time,
+	// so the visited set must not suppress the deeper expansion.
+	@Test
+	fun testCollectSubfieldsExpandsSharedFragmentAtDifferingDepths() = runTest {
+		assertMergedFieldResponse(
+			document = "{ a { next { ...F } } a { ...F } } fragment F on Node { y }",
+			expectedNode = mapOf("next" to mapOf("y" to "nextY"), "y" to "Y"),
+		)
+	}
+
+	private suspend fun assertMergedFieldResponse(document: String, expectedNode: Map<String, Any?>) {
+		val executor = GExecutor.default(schema = mergedFieldSchema())
+
+		assertEquals(
+			actual = executor.serializeResult(executor.execute(document)),
+			expected = mapOf("data" to mapOf("a" to expectedNode)),
+			message = document,
+		)
+	}
+
 	private data class DogData(val name: String, val barks: Boolean)
 	private data class CatData(val name: String, val meows: Boolean)
+
+	private data class NodeData(val x: String, val y: String, val z: String, val w: String, val next: NodeData?)
+
+	private companion object {
+
+		private val rootNode = NodeData(
+			x = "X",
+			y = "Y",
+			z = "Z",
+			w = "W",
+			next = NodeData(x = "nextX", y = "nextY", z = "nextZ", w = "nextW", next = null),
+		)
+
+		private fun mergedFieldSchema() = GraphQL.schema {
+			val Named by type
+			val Node by type
+
+			Interface(Named) {
+				field("x" of String)
+			}
+
+			Object<NodeData>(Node implements Named) {
+				field("x" of String) { resolve { it.x } }
+				field("y" of String) { resolve { it.y } }
+				field("z" of String) { resolve { it.z } }
+				field("w" of String) { resolve { it.w } }
+				field("next" of Node) { resolve { it.next } }
+			}
+
+			Query {
+				field("a" of Node) { resolve { rootNode } }
+			}
+		}
+	}
 }
