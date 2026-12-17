@@ -54,6 +54,9 @@ internal object VariableInputConverter {
 		}
 
 		return when (value) {
+			// "If the value is `null`, throw a field error." A non-null position rejects an explicit null just as it
+			// rejects an omission — this arm and `coerceValueAbsence` above are the two halves of one rule.
+			// https://spec.graphql.org/draft/#sec-Non-Null.Input-Coercion
 			null -> when (type) {
 				is GNonNullType -> context.invalid()
 				else -> null
@@ -95,6 +98,9 @@ internal object VariableInputConverter {
 			}
 	}
 
+	// "GraphQL has a constant literal to represent enum input values … a variable's transport serialization of an
+	// enum input value is a string, and this is where such a string becomes the same-named enum value."
+	// https://spec.graphql.org/draft/#sec-Enums.Input-Coercion
 	@Suppress("UNCHECKED_CAST")
 	private fun coerceValueForEnum(value: Any, type: GEnumType, context: Context): Any? = when (val coercer = type.inputValueCoercer) {
 		null -> (value as? String)
@@ -130,6 +136,28 @@ internal object VariableInputConverter {
 				}
 				.filterValues { it != NoValue }
 				.let { argumentValues ->
+					// "The unordered map must not contain any entries with names not defined by a field of this
+					// input object type, otherwise a request error must be raised." The loop above walks the
+					// *type's* fields and looks each one up in the map, so it never sees an entry the type does not
+					// define; this is the pass over the map's own keys that catches those.
+					// The literal path enforces the same rule from `NodeInputConverter.rejectUnknownFields`, worded
+					// identically, so a document that skips validation is not a hole — `ObjectFieldExistenceRule`
+					// catches a literal during validation, but coercion no longer depends on that having run.
+					// Reported per unknown entry, as graphql-js does, and collected so that siblings are reported too.
+					// https://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
+					val definedFieldNames = type.argumentDefinitions.mapTo(mutableSetOf()) { it.name }
+					for (name in value.keys) {
+						if (name in definedFieldNames) {
+							continue
+						}
+
+						CoercionErrorLimit.collecting(errors = context.errors) {
+							context.invalid(
+								details = "unknown field '$name'; valid fields: ${definedFieldNames.sorted().joinToString(separator = ", ")}",
+							)
+						}
+					}
+
 					// Checked on the coerced result, so absent fields have already been dropped.
 					// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
 					if (type.directive(GLanguage.defaultOneOfDirective.name) !== null) {
@@ -155,9 +183,19 @@ internal object VariableInputConverter {
 		else -> context.invalid()
 	}
 
-	private fun coerceValueForList(value: Any, type: GListType, context: Context): List<Any?> = when (value) {
-		is Collection<*> ->
-			value
+	// The variable-path twin of `NodeInputConverter.coerceValueForList`: a list value coerces element-wise, and a
+	// single non-list value coerces to a one-element list ("the result of the input coercion is a list of size one").
+	//
+	// `listElementsOrNull` rather than `is Collection<*>`, so that every shape the OUTPUT side accepts as a list is
+	// accepted here too — `Sequence` and the array types implement no collection interface, and treating one as a
+	// single value would wrap the container itself in a one-element list and then fail it against the item type. The
+	// "var args" rule is for a single *value*, not for a container the converter failed to recognise.
+	// https://spec.graphql.org/draft/#sec-List.Input-Coercion
+	private fun coerceValueForList(value: Any, type: GListType, context: Context): List<Any?> = when (val elements = listElementsOrNull(value)) {
+		null -> listOf(convertValue(context = context.copy(type = type.elementType)))
+
+		else ->
+			elements
 				.mapIndexed { index, element ->
 					val elementContext = context.copy(
 						path = context.path.addIndex(index),
@@ -167,8 +205,6 @@ internal object VariableInputConverter {
 
 					CoercionErrorLimit.collecting(errors = context.errors) { convertValue(context = elementContext) }
 				}
-
-		else -> listOf(convertValue(context = context.copy(type = type.elementType)))
 	}
 
 	@Suppress("UNUSED_PARAMETER")
@@ -187,6 +223,7 @@ internal object VariableInputConverter {
 		coercer.coerceInputValue(context.value)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Coercing-Variable-Values
 	fun convertValues(values: Map<String, Any?>, operation: GOperationDefinition, context: DefaultExecutorContext): GResult<Map<String, Any?>> {
 		if (operation.variableDefinitions.isEmpty()) {
 			return GResult.success(emptyMap())

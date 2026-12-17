@@ -25,6 +25,10 @@ package io.fluidsonic.graphql
 // https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
 // https://spec.graphql.org/draft/#sec-Enums.Type-Validation
 // https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Object-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Enum-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 internal fun validateMemberNameUniqueness(schema: GSchema, errors: MutableList<GError>) {
 	val declaredMemberNameNodesByTypeName = hashMapOf<String, MutableMap<String, GName>>()
 
@@ -64,7 +68,7 @@ internal fun validateMemberNameUniqueness(schema: GSchema, errors: MutableList<G
  * Separate from [validateDeclaredMemberNames] because a directive definition is not a type: it cannot be extended,
  * so its arguments are all written in the one node.
  */
-// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#sec-Type-System.Directives.Type-Validation
 internal fun validateDirectiveArgumentNameUniqueness(directiveDefinition: GDirectiveDefinition, errors: MutableList<GError>) {
 	reportDuplicatedNames(members = directiveDefinition.argumentDefinitions, errors = errors) { name ->
 		"Argument \"@${directiveDefinition.name}($name:)\" can only be defined once."

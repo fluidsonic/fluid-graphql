@@ -210,6 +210,15 @@ class ErrorClassificationTests {
 		}
 
 		assertErrorsAreReturned(schema, "{ animal { name } }")
+
+		// The shape the comment above promises, asserted rather than merely described: the field is nullable, so the
+		// failure stops there and `data` stays present. `AbstractTypeResolutionTests` covers the nested and
+		// list-element positions this one cannot reach.
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute(GDocument.parse("{ animal { name } }").valueOrThrow()))
+
+		assertTrue(result.containsKey("data"), "expected the 'data' key to be present but got: $result")
+		assertEquals(actual = result["data"], expected = mapOf("animal" to null))
 	}
 
 	// Output coercion of a resolver's return value. graphql@17.0.2 answers `{"data":{"n":null}}` plus
@@ -326,6 +335,11 @@ class ErrorClassificationTests {
 		assertErrorsAreReturned(schema, "subscription { foo }")
 	}
 
+	// Subscriptions are unimplemented library-wide, which the `GExecutor` KDoc states as a deliberate decision. This
+	// pins the shape of that decision so the gap is recorded rather than silent: the refusal is a *request* error
+	// raised before anything executes, so `serializeResult` omits the "data" key entirely — the same shape the
+	// specification requires of `ExecuteSubscriptionEvent`'s enclosing request when it fails before execution.
+	// https://spec.graphql.org/draft/#sec-Executing-the-Root-Selection-Set
 	@Test
 	fun testSubscriptionErrorIsARequestError() = runTest {
 		val schema = GSchema.parse(

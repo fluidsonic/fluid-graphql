@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
 // https://spec.graphql.org/draft/#sec-Fragments-on-Object-Interface-or-Union-Types
+// https://spec.graphql.org/draft/#sec-Fragments-on-Object-Interface-or-Union-Types.Formal-Specification
 internal class FragmentTypeConditionValidityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {

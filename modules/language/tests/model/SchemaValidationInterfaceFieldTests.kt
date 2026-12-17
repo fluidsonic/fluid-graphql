@@ -15,6 +15,7 @@ import kotlin.test.assertEquals
 private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErrorsOrThrow()
 
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#IsValidImplementation()
 class SchemaValidationInterfaceFieldTests {
 
 	@Test
@@ -227,6 +228,106 @@ class SchemaValidationInterfaceFieldTests {
 		assertEquals(
 			actual = schema.validate().map { it.message },
 			expected = listOf("Interface field A.a expects type Int but B.a is type String."),
+		)
+	}
+
+	// §3.7.2 requirement 1 — "the implementing interface type must declare every field defined by the implemented
+	// interface". Byte-identical to graphql@17.0.2.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+	@Test
+	fun interfaceImplementingInterface_mustProvideEveryField() {
+		val schema = schemaOf("type Query { a: Resource } interface Node { id: ID! } interface Resource implements Node { url: String }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Interface field Node.id expected but Resource does not provide it."),
+		)
+	}
+
+	// Example № 71, verbatim.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+	@Test
+	fun interfaceImplementingInterfaceWithEveryField_isValid() {
+		val schema = schemaOf("type Query { a: Resource } interface Node { id: ID! } interface Resource implements Node { id: ID! url: String }")
+
+		assertEquals(actual = schema.validate(), expected = emptyList())
+	}
+
+	// §3.7.2 requirement 2 — "the implementing interface type must also declare every interface declared by the
+	// implemented interface". `undeclaredTransitiveInterface_failsValidation` above covers the *object* case; this is
+	// Example № 72's counter-form, where the omitting type is itself an interface.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+	@Test
+	fun interfaceMustDeclareItsTransitiveInterfaces() {
+		val schema = schemaOf(
+			"type Query { a: Image } interface Node { id: ID! } interface Resource implements Node { id: ID! url: String } " +
+				"interface Image implements Resource { id: ID! url: String thumbnail: String }",
+		)
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Type Image must implement Node because it is implemented by Resource."),
+		)
+	}
+
+	// Example № 72, verbatim.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+	@Test
+	fun interfaceDeclaringItsTransitiveInterfaces_isValid() {
+		val schema = schemaOf(
+			"type Query { a: Image } interface Node { id: ID! } interface Resource implements Node { id: ID! url: String } " +
+				"interface Image implements Resource & Node { id: ID! url: String thumbnail: String }",
+		)
+
+		assertEquals(actual = schema.validate(), expected = emptyList())
+	}
+
+	// Clause 3 of `IsSubType()` in its interface-implements-interface form: an interface-typed field may be narrowed to a
+	// *sub-interface*, not only to an object. Nothing else exercises that leg — the neighbouring
+	// `interfaceImplementingInterface_mustHaveCompatibleFieldTypes` is a clause-4 `Int`/`String` negative.
+	// graphql@17.0.2 accepts this schema.
+	// https://spec.graphql.org/draft/#IsSubType()
+	// https://spec.graphql.org/draft/#IsValidImplementationFieldType()
+	@Test
+	fun implementingFieldType_mayNarrowAnInterfaceToASubInterface() {
+		val schema = schemaOf(
+			"interface Node { id: ID } interface Named implements Node { id: ID name: String } " +
+				"type Impl implements Named & Node { id: ID name: String } " +
+				"interface Host { n: Node } type Query implements Host { n: Named }",
+		)
+
+		assertEquals(actual = schema.validate(), expected = emptyList())
+	}
+
+	// Clause 4 — "otherwise return false" — for an interface offered where a union is expected. An interface is not a
+	// member of a union, so no clause admits the pair.
+	// https://spec.graphql.org/draft/#IsSubType()
+	@Test
+	fun implementingFieldType_mustNotOfferAnInterfaceWhereAUnionIsExpected() {
+		val schema = schemaOf(
+			"type A { a: Int } type B { b: Int } union U = A | B interface I { x: Int } " +
+				"interface Host { u: U } type Query implements Host { u: I }",
+		)
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Interface field Host.u expects type U but Query.u is type I."),
+		)
+	}
+
+	// Clause 4 again, in the direction that must fail: the relation is not symmetric, so a *super*-interface cannot stand
+	// where a sub-interface is expected even though the reverse is legal.
+	// https://spec.graphql.org/draft/#IsSubType()
+	@Test
+	fun implementingFieldType_mustNotWidenASubInterfaceToItsSuperInterface() {
+		val schema = schemaOf(
+			"interface Node { id: ID } interface Named implements Node { id: ID name: String } " +
+				"interface Host { n: Named } type Query implements Host & Node { id: ID n: Node }",
+		)
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Interface field Host.n expects type Named but Query.n is type Node."),
 		)
 	}
 }

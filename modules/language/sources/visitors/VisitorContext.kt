@@ -123,6 +123,23 @@ public open class VisitorContext(
 				state.relatedType = schema.resolveType(node.type)
 			}
 
+			// Mirrors graphql-js `TypeInfo.enterList`: a list literal's entries sit at the list's *item* type, and a
+			// list literal at a position that is not a list keeps that position's own type — execution coerces a
+			// single value into a one-element list, so `booleanArg: [$b]` at a `Boolean` argument is legal.
+			//
+			// The argument definition and the parent type are dropped because neither survives the step down, exactly
+			// as upstream pushes `undefined` onto its default-value stack for every list it enters: §5.8.5 defines
+			// `hasLocationDefaultValue` for an Argument or ObjectField location only, so an argument's default must
+			// not relax a list entry, and a OneOf input object's non-null requirement likewise applies to its
+			// ObjectField rather than to an entry of a list that field holds.
+			// https://spec.graphql.org/draft/#IsVariableUsageAllowed()
+			// https://spec.graphql.org/draft/#IsNonNullPosition()
+			is GListValue -> {
+				state.relatedArgumentDefinition = null
+				state.relatedParentType = null
+				state.relatedType = (state.relatedType?.nullableType as? GListType)?.elementType ?: state.relatedType
+			}
+
 			is GFieldDefinition -> {
 				state.relatedFieldDefinition = node
 				state.relatedType = node.type.let { schema.resolveType(it) }

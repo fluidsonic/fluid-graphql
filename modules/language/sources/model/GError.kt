@@ -29,6 +29,8 @@ public data class GError(
 	 * Defaults to `false` because an execution error is the specification's default case.
 	 *
 	 * @see <a href="https://spec.graphql.org/draft/#sec-Errors">GraphQL specification: Errors</a>
+	 * @see <a href="https://spec.graphql.org/draft/#sec-Errors.Request-Errors">GraphQL specification: Request Errors</a>
+	 * @see <a href="https://spec.graphql.org/draft/#sec-Errors.Execution-Errors">GraphQL specification: Execution Errors</a>
 	 */
 	public val isRequestError: Boolean = false,
 ) {

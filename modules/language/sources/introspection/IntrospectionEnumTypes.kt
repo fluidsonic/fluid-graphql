@@ -2,11 +2,13 @@ package io.fluidsonic.graphql
 
 // The introspection enum type shells. Value order is the order in which introspection reports them, so it is
 // part of the observable output and must stay as written.
-// https://spec.graphql.org/draft/#sec-Schema-Introspection
+// https://spec.graphql.org/draft/#sec-Schema-Introspection.Schema-Introspection-Schema
+// https://spec.graphql.org/draft/#sec-Appendix-Type-System-Definitions
 
 /** Creates a fresh `__TypeKind` shell. */
 internal fun typeKindType(): GEnumType = GEnumType(
 	name = GName("__TypeKind"),
+	description = GStringValue("An enum describing what kind of type a given `__Type` is."),
 	values = listOf(
 		GEnumValueDefinition(name = "SCALAR", description = "Indicates this type is a scalar."),
 		GEnumValueDefinition(name = "OBJECT", description = "Indicates this type is an object. `fields` and `interfaces` are valid fields."),
@@ -23,8 +25,15 @@ internal fun typeKindType(): GEnumType = GEnumType(
 )
 
 /** Creates a fresh `__DirectiveLocation` shell. */
+// The 20 value definitions below are a second, independent transcription of the two half-productions' name lists, so a
+// divergence here would not be caught by the AST enum's citation in `GDirectiveLocation.kt`.
+// https://spec.graphql.org/draft/#ExecutableDirectiveLocation
+// https://spec.graphql.org/draft/#TypeSystemDirectiveLocation
 internal fun directiveLocationType(): GEnumType = GEnumType(
 	name = GName("__DirectiveLocation"),
+	description = GStringValue(
+		"A Directive can be adjacent to many parts of the GraphQL language, a __DirectiveLocation describes one such possible adjacencies.",
+	),
 	values = listOf(
 		GEnumValueDefinition(name = "QUERY", description = "Location adjacent to a query operation."),
 		GEnumValueDefinition(name = "MUTATION", description = "Location adjacent to a mutation operation."),

@@ -100,4 +100,76 @@ class Sec5_7_1_DirectivesAreDefinedTests {
 			""",
 		)
 	}
+
+	// A FRAGMENT_DEFINITION location. graphql@17.0.2 reports the identical position set for all four below.
+	@Test
+	fun testRejectsUnknownDirectiveOnFragmentDefinition() {
+		assertValidationRule(
+			rule = ::DirectiveExistenceRule,
+			errors = listOf(
+				"""
+					Unknown directive '@foo'.
+
+					<document>:1:22
+					1 | fragment F on Query @foo { field }
+					  |                      ^
+					2 | query { ...F }
+				""",
+			),
+			document = """
+				|fragment F on Query @foo { field }
+				|query { ...F }
+			""",
+			schema = """
+				|type Query { field: String }
+			""",
+		)
+	}
+
+	// A VARIABLE_DEFINITION location.
+	@Test
+	fun testRejectsUnknownDirectiveOnVariableDefinition() {
+		assertValidationRule(
+			rule = ::DirectiveExistenceRule,
+			errors = listOf(
+				"""
+					Unknown directive '@bar'.
+
+					<document>:1:22
+					1 | query Q(${'$'}v: Boolean @bar) { field }
+					  |                      ^
+				""",
+			),
+			document = """
+				|query Q(${'$'}v: Boolean @bar) { field }
+			""",
+			schema = """
+				|type Query { field: String }
+			""",
+		)
+	}
+
+	// A type-system definition in an executable document. This rule runs regardless of the definition not being
+	// executable — upstream reports the same, plus its own executable-definitions error from a different rule.
+	@Test
+	fun testRejectsUnknownDirectiveOnTypeSystemDefinition() {
+		assertValidationRule(
+			rule = ::DirectiveExistenceRule,
+			errors = listOf(
+				"""
+					Unknown directive '@nope'.
+
+					<document>:1:11
+					1 | type Foo @nope { a: String }
+					  |           ^
+				""",
+			),
+			document = """
+				|type Foo @nope { a: String }
+			""",
+			schema = """
+				|type Query { field: String }
+			""",
+		)
+	}
 }

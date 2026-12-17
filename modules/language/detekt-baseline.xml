@@ -12,6 +12,7 @@
     <ID>LargeClass:ParallelVisitorTest.kt:ParallelVisitorTest</ID>
     <ID>LargeClass:Parser.kt:Parser</ID>
     <ID>LargeClass:Printer.kt:Printer</ID>
+    <ID>LargeClass:VisitorTest.kt:VisitorTest</ID>
     <ID>LongMethod:AstParsingTests.kt:AstParsingTests$@Test fun testCreatesAst</ID>
     <ID>LongMethod:GNode.kt:GNode$private inline fun forEachChild</ID>
     <ID>LongMethod:NodeWalkerTest.kt:NodeWalkerTest$@Test fun testWalksADocument</ID>

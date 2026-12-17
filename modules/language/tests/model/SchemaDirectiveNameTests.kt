@@ -23,7 +23,7 @@ private fun buildErrors(sdl: String): List<String> {
 	return exception.errors.map { it.message }
 }
 
-// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#sec-Schema
 class SchemaDirectiveNameTests {
 
 	@Test

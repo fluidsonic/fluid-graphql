@@ -8,6 +8,10 @@ internal class ObjectFieldNameExclusivityRule(context: GValidationContext) : Val
 			return // Irrelevant.
 		}
 
+		// The grouping IS `fields must be the set containing only inputField`: a name held by more than one field of
+		// the same input object value cannot be a set. Uniqueness is type-independent, so this runs even where the
+		// expected type is unknown.
+		// https://spec.graphql.org/draft/#sec-Input-Object-Field-Uniqueness.Formal-Specification
 		value.arguments
 			.groupBy { it.name }
 			.filter { (_, fields) -> fields.size > 1 }

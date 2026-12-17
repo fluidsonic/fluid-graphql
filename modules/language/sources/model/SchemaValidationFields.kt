@@ -12,8 +12,10 @@ package io.fluidsonic.graphql
  *
  * That [type] declares no field at all is reported by [validateTypeHasMembers] instead, which runs first.
  */
+// The `argumentDefinitions` loop below is what makes §3.6.1's two rules reach every field argument.
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
 // https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+// https://spec.graphql.org/draft/#sec-Field-Arguments
 internal fun <TypeT> validateFields(schema: GSchema, type: TypeT, errors: MutableList<GError>) where TypeT : GNamedType, TypeT : GNode.WithFieldDefinitions {
 	for (field in type.fieldDefinitions.lastOfEachName()) {
 		validateName(node = field, errors = errors)
@@ -26,12 +28,28 @@ internal fun <TypeT> validateFields(schema: GSchema, type: TypeT, errors: Mutabl
 			errors = errors,
 		)
 
+		validateDirectiveApplicationUniqueness(
+			schema = schema,
+			directives = field.directives,
+			subjectLabel = "field ${type.name}.${field.name}",
+			subjectNode = field.nameNode,
+			errors = errors,
+		)
+
 		for (argument in field.argumentDefinitions.lastOfEachName()) {
 			validateArgumentDefinition(
 				schema = schema,
 				label = "${type.name}.${field.name}(${argument.name}:)",
 				kindLabel = "Required argument",
 				argument = argument,
+				errors = errors,
+			)
+
+			validateDirectiveApplicationUniqueness(
+				schema = schema,
+				directives = argument.directives,
+				subjectLabel = "argument ${type.name}.${field.name}(${argument.name}:)",
+				subjectNode = argument.nameNode,
 				errors = errors,
 			)
 		}
@@ -53,14 +71,16 @@ internal fun <TypeT> validateFields(schema: GSchema, type: TypeT, errors: Mutabl
 // https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
 internal fun validateInputFields(schema: GSchema, type: GInputObjectType, errors: MutableList<GError>) {
 	// Deliberately read *after* the extensions have been merged, unlike graphql-js, whose `isOneOf: isOneOf(astNode)`
-	// reads the definition node alone and so silently ignores `extend input Foo @oneOf`. The specification says
-	// `@oneOf` "is used to indicate that an Input Object is a OneOf Input Object" and admits `Directives` on an input
-	// object extension, whose purpose is to "represent an input object type which has been extended from some
-	// previous input object type" — so the extended type is the one carrying those directives, and honouring the
-	// directive here is the spec-faithful reading while upstream's is the divergence. Recorded in README.md's
-	// divergence register; reverting it would silently accept a `@oneOf` input object with two non-null fields.
+	// reads the definition node alone and so silently ignores `extend input Foo @oneOf`.
+	//
+	// §3.10.2 forbids an extension to provide `@oneOf` at all, and `validateOneOfOnInputObjectExtensions` reports
+	// exactly that — so the merged reading here is not a competing interpretation of where the directive may be
+	// written, it is what keeps the forbidden spelling from *working*: a schema writing `extend input Foo @oneOf`
+	// gets both the prohibition error and the OneOf field errors, rather than being silently accepted with two
+	// non-null fields. Reverting to upstream's definition-node reading would restore that silence.
 	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects
 	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 	val isOneOf = type.directive(GLanguage.defaultOneOfDirective.name) !== null
 
 	for (field in type.argumentDefinitions.lastOfEachName()) {
@@ -69,6 +89,14 @@ internal fun validateInputFields(schema: GSchema, type: GInputObjectType, errors
 			label = "${type.name}.${field.name}",
 			kindLabel = "Required input field",
 			argument = field,
+			errors = errors,
+		)
+
+		validateDirectiveApplicationUniqueness(
+			schema = schema,
+			directives = field.directives,
+			subjectLabel = "input field ${type.name}.${field.name}",
+			subjectNode = field.nameNode,
 			errors = errors,
 		)
 
@@ -106,7 +134,14 @@ private fun validateOneOfInputField(type: GInputObjectType, field: GArgumentDefi
  * @param kindLabel How the deprecation message names the argument's kind: graphql-js says "Required argument"
  *   for a field and directive argument but "Required input field" for an input object field.
  */
-// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Type-System.Directives.Type-Validation
+// https://spec.graphql.org/draft/#sec-Field-Arguments
+// The required-argument/required-input-field ban below is stated by §3.13.3 alone — none of the anchors above
+// says it.
+// https://spec.graphql.org/draft/#sec--deprecated
 internal fun validateArgumentDefinition(schema: GSchema, label: String, kindLabel: String, argument: GArgumentDefinition, errors: MutableList<GError>) {
 	validateName(node = argument, errors = errors)
 
@@ -128,6 +163,12 @@ internal fun validateArgumentDefinition(schema: GSchema, label: String, kindLabe
 	if (argument.isRequired() && argument.deprecation !== null) {
 		errors += GError(message = "$kindLabel $label cannot be deprecated.", nodes = listOf(argument.nameNode))
 	}
+
+	// Last, because upstream reports the argument's type problem before its default-value problem — a default value
+	// checked against a type that is not even usable here would report the same declaration twice.
+	argument.defaultValue?.let { defaultValue ->
+		validateDefaultValue(schema = schema, label = label, defaultValue = defaultValue, typeRef = argument.type, errors = errors)
+	}
 }
 
 /**
@@ -142,7 +183,12 @@ internal fun validateArgumentDefinition(schema: GSchema, label: String, kindLabe
  * @param label How the position is named in a message.
  * @param isOutputPosition Whether [typeRef] is written where an output type belongs rather than an input type.
  */
+// The `isOutputPosition = true` call from `validateFields` is what makes an input object illegal as an object or
+// interface field's return type (§3.10.3), and the `false` call is where §3.10's "input fields are scalars, enums,
+// other input objects, or any wrapping type" is enforced.
 // https://spec.graphql.org/draft/#sec-Input-and-Output-Types
+// https://spec.graphql.org/draft/#sec-Input-Objects
+// https://spec.graphql.org/draft/#sec-Input-Objects.Result-Coercion
 internal fun validateTypeUsage(schema: GSchema, label: String, typeRef: GTypeRef, isOutputPosition: Boolean, errors: MutableList<GError>) {
 	val type = schema.resolveType(typeRef) ?: return
 	if (if (isOutputPosition) type.isOutputType() else type.isInputType()) {

@@ -97,4 +97,26 @@ class InputObjectTypeTests {
 		assertNotNull(type)
 		assertIs<GInputObjectType>(type)
 	}
+
+	// `InputFieldsDefinition` is optional, so an input object with no fields parses; §3.10.1 refuses it later. Today only
+	// the kitchen-sink fixture covers this incidentally.
+	// https://spec.graphql.org/draft/#InputObjectTypeDefinition
+	@Test
+	fun testAcceptsAnInputObjectDefinitionWithoutFields() {
+		val result = GSchema.parse(
+			"""
+			input Foo @d
+			type Query { a: Int }
+			""".trimIndent(),
+		)
+		assertTrue(result.errors.isEmpty(), "Expected no parse errors but got: ${result.errors}")
+
+		val inputObjectType = result.valueOrThrow().resolveType("Foo")
+		assertIs<GInputObjectType>(inputObjectType)
+		assertTrue(
+			inputObjectType.argumentDefinitions.isEmpty(),
+			"Expected no input fields but got: ${inputObjectType.argumentDefinitions}",
+		)
+		assertEquals(actual = inputObjectType.directives.map { it.name }, expected = listOf("d"))
+	}
 }

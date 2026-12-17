@@ -103,8 +103,9 @@ public final class io/fluidsonic/graphql/GSchemaBuilder$DirectiveContainer$Defau
 	public static synthetic fun directive$default (Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveContainer;Ljava/lang/String;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 }
 
-public abstract interface class io/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder : io/fluidsonic/graphql/GSchemaBuilder$ArgumentDefinitionContainer, io/fluidsonic/graphql/GSchemaBuilder$DescriptionContainer, io/fluidsonic/graphql/GSchemaBuilder$NodeBuilder {
+public abstract interface class io/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder : io/fluidsonic/graphql/GSchemaBuilder$ArgumentDefinitionContainer, io/fluidsonic/graphql/GSchemaBuilder$DeprecationContainer, io/fluidsonic/graphql/GSchemaBuilder$DescriptionContainer, io/fluidsonic/graphql/GSchemaBuilder$DirectiveContainer, io/fluidsonic/graphql/GSchemaBuilder$NodeBuilder {
 	public abstract fun getARGUMENT_DEFINITION ()Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder$DirectiveLocation;
+	public abstract fun getDIRECTIVE_DEFINITION ()Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder$DirectiveLocation;
 	public abstract fun getENUM ()Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder$DirectiveLocation;
 	public abstract fun getENUM_VALUE ()Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder$DirectiveLocation;
 	public abstract fun getFIELD ()Lio/fluidsonic/graphql/GSchemaBuilder$DirectiveDefinitionBuilder$DirectiveLocation;

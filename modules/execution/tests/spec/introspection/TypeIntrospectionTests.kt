@@ -209,56 +209,14 @@ class TypeIntrospectionTests {
 		assertEquals(expected = "INPUT_OBJECT", actual = type["kind"])
 	}
 
+	// `name` is only present on named types: a wrapping type must answer `null`, which is what makes `ofType` the only
+	// way to read a wrapper. Verified against graphql@17.0.2, whose `LIST` and `NON_NULL` entries both carry
+	// `name: null`. (`testListTypeOfType` and `testNonNullTypeOfType` below pin `kind` and `ofType`.)
 	@Test
-	fun testListTypeKind() = runTest {
+	fun testWrapperTypesHaveNoName() = runTest {
 		val schema = GraphQL.schema {
-			val MyObject by type
 			Query {
 				field("items" of List(String)) { resolve { emptyList<String>() } }
-			}
-		}
-		val executor = GExecutor.default(schema = schema)
-		// Query the type of the `items` field via __schema types; use __type on Query then fields
-		val result = executor.serializeResult(
-			executor.execute(
-				"""
-			{
-			  __type(name: "Query") {
-			    fields {
-			      name
-			      type {
-			        kind
-			        ofType { name kind }
-			      }
-			    }
-			  }
-			}
-				""".trimIndent(),
-			),
-		)
-
-		@Suppress("UNCHECKED_CAST")
-		val data = result["data"] as Map<String, Any?>
-
-		@Suppress("UNCHECKED_CAST")
-		val type = data["__type"] as Map<String, Any?>
-
-		@Suppress("UNCHECKED_CAST")
-		val fields = type["fields"] as List<Map<String, Any?>>
-		val itemsField = fields.first { it["name"] == "items" }
-
-		@Suppress("UNCHECKED_CAST")
-		val fieldType = itemsField["type"] as Map<String, Any?>
-		assertEquals(expected = "LIST", actual = fieldType["kind"])
-		@Suppress("UNCHECKED_CAST")
-		val ofType = fieldType["ofType"] as Map<String, Any?>
-		assertEquals(expected = "String", actual = ofType["name"])
-	}
-
-	@Test
-	fun testNonNullTypeKind() = runTest {
-		val schema = GraphQL.schema {
-			Query {
 				field("required" of !String) { resolve { "hello" } }
 			}
 		}
@@ -270,10 +228,7 @@ class TypeIntrospectionTests {
 			  __type(name: "Query") {
 			    fields {
 			      name
-			      type {
-			        kind
-			        ofType { name kind }
-			      }
+			      type { kind name }
 			    }
 			  }
 			}
@@ -289,14 +244,47 @@ class TypeIntrospectionTests {
 
 		@Suppress("UNCHECKED_CAST")
 		val fields = type["fields"] as List<Map<String, Any?>>
-		val requiredField = fields.first { it["name"] == "required" }
+
+		assertEquals(
+			expected = mapOf("kind" to "LIST", "name" to null),
+			actual = fields.first { it["name"] == "items" }["type"],
+		)
+		assertEquals(
+			expected = mapOf("kind" to "NON_NULL", "name" to null),
+			actual = fields.first { it["name"] == "required" }["type"],
+		)
+	}
+
+	// `interfaces` is nullable only because it is meaningless for the non-object kinds; an object type that implements
+	// none must answer the empty list rather than `null`. Verified against graphql@17.0.2, which answers `[]` for a
+	// `Query` type with no `implements` clause.
+	@Test
+	fun testObjectTypeWithoutInterfacesHasEmptyList() = runTest {
+		val schema = GraphQL.schema {
+			Query {
+				field("dummy" of String) { resolve { "" } }
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(
+			executor.execute(
+				"""
+			{
+			  __type(name: "Query") {
+			    interfaces { name }
+			  }
+			}
+				""".trimIndent(),
+			),
+		)
 
 		@Suppress("UNCHECKED_CAST")
-		val fieldType = requiredField["type"] as Map<String, Any?>
-		assertEquals(expected = "NON_NULL", actual = fieldType["kind"])
+		val data = result["data"] as Map<String, Any?>
+
 		@Suppress("UNCHECKED_CAST")
-		val ofType = fieldType["ofType"] as Map<String, Any?>
-		assertEquals(expected = "String", actual = ofType["name"])
+		val type = data["__type"] as Map<String, Any?>
+
+		assertEquals(expected = emptyList<Map<String, Any?>>(), actual = type["interfaces"])
 	}
 
 	@Test
@@ -660,6 +648,9 @@ class TypeIntrospectionTests {
 		assertEquals(expected = "String", actual = ofType["name"])
 	}
 
+	// Both branches of `includeDeprecated`, whose default is `false` — asking for the deprecated field is what makes it
+	// appear, and `isDeprecated`/`deprecationReason` are asserted rather than merely selected. Every expectation is
+	// the response of graphql@17.0.2 for the same schema.
 	@Test
 	fun testFieldsIncludeDeprecated() = runTest {
 		val schema = GraphQL.schema {
@@ -681,7 +672,8 @@ class TypeIntrospectionTests {
 				"""
 			{
 			  __type(name: "MyObject") {
-			    fields(includeDeprecated: true) { name isDeprecated }
+			    byDefault: fields { name isDeprecated deprecationReason }
+			    withDeprecated: fields(includeDeprecated: true) { name isDeprecated deprecationReason }
 			  }
 			}
 				""".trimIndent(),
@@ -694,10 +686,17 @@ class TypeIntrospectionTests {
 		@Suppress("UNCHECKED_CAST")
 		val type = data["__type"] as Map<String, Any?>
 
-		@Suppress("UNCHECKED_CAST")
-		val fields = type["fields"] as List<Map<String, Any?>>
-		val fieldNames = fields.map { it["name"] }
-		assertTrue(fieldNames.contains("active"))
-		assertTrue(fieldNames.contains("old"))
+		assertEquals(
+			expected = listOf(mapOf("name" to "active", "isDeprecated" to false, "deprecationReason" to null)),
+			actual = type["byDefault"],
+			message = "`includeDeprecated` defaults to false, so the deprecated field must be absent",
+		)
+		assertEquals(
+			expected = listOf(
+				mapOf("name" to "active", "isDeprecated" to false, "deprecationReason" to null),
+				mapOf("name" to "old", "isDeprecated" to true, "deprecationReason" to "Use active instead"),
+			),
+			actual = type["withDeprecated"],
+		)
 	}
 }

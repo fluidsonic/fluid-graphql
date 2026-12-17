@@ -65,7 +65,6 @@ class ValidatorCorpusTest {
 			actual = document.validate(schema).map { it.message },
 			expected = listOf(
 				"""Field "int" must not have a selection since type "Int" has no subfields.""",
-				"Cannot select nonexistent field 'sub' on type 'Int'.",
 				"Cannot select nonexistent field 'nope' on type 'Query'.",
 			),
 		)
@@ -116,7 +115,7 @@ private val contextDependentRuleMarkers = listOf(
 	"SelectionUnambiguityRule" to "conflict because",
 	"DirectiveLocationValidityRule" to "is not valid on",
 	"ValueValidityRule" to "cannot represent",
-	"ObjectFieldExistenceRule" to "is not defined by type",
+	"ObjectFieldExistenceRule" to "for input object type",
 )
 
 private class Case(val name: String, val schema: String, val document: String, val expectedMessages: List<String>)
@@ -153,8 +152,8 @@ private val corpus = listOf(
 		expectedMessages = listOf(
 			"""Field "int" must not have a selection since type "Int" has no subfields.""",
 			"""Field "obj" of type "Obj" must have a selection of subfields. Did you mean "obj { ... }"?""",
-			// The sub-selection is still walked, and `sub` resolves against `Int`, which has no fields.
-			"Cannot select nonexistent field 'sub' on type 'Int'.",
+			// The sub-selection is still walked, but `Int` is not a composite type, so `FieldSelectionExistenceRule`
+			// is out of §5.3.1's scope there and `sub` draws nothing — the same two errors graphql-js reports.
 		),
 	),
 	Case(
@@ -214,18 +213,12 @@ private val corpus = listOf(
 		document = """{ withArg(a: "not an int") }""",
 		expectedMessages = listOf("Int cannot represent non-integer value: \"not an int\""),
 	),
-	// Three rules fire on one bad input field, and the third is wrong: `In` is an input object type, so an input
-	// object value *is* allowed there — `GSchema.validateValue` reports the container as invalid because one of
-	// its fields was. Recorded as-is rather than fixed; `validateValue` is rewritten in the next release, and
-	// this corpus exists to prove the traversal refactor changes nothing, not to change behaviour itself.
 	Case(
 		name = "unknown input object field",
 		schema = CORPUS_SCHEMA,
 		document = "{ withInput(input: { nope: 1 }) }",
 		expectedMessages = listOf(
-			"Field 'nope' is not defined by type 'In'.",
 			"Unknown field 'nope' for input object type 'In'.",
-			"Type 'In' does not allow an input object value.",
 		),
 	),
 	Case(

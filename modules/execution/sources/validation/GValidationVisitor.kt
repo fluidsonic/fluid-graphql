@@ -51,6 +51,7 @@ public abstract class GValidationVisitor {
 	protected open fun onBooleanValue(value: GBooleanValue, visit: GValidationVisit): Unit = onValue(value, visit)
 	protected open fun onDirective(directive: GDirective, visit: GValidationVisit): Unit = onAny(directive, visit)
 	protected open fun onDirectiveDefinition(definition: GDirectiveDefinition, visit: GValidationVisit): Unit = onTypeSystemDefinition(definition, visit)
+	protected open fun onDirectiveExtension(extension: GDirectiveExtension, visit: GValidationVisit): Unit = onTypeSystemExtension(extension, visit)
 	protected open fun onDocument(document: GDocument, visit: GValidationVisit): Unit = onAny(document, visit)
 	protected open fun onEnumType(type: GEnumType, visit: GValidationVisit): Unit = onLeafType(type, visit)
 	protected open fun onEnumTypeExtension(extension: GEnumTypeExtension, visit: GValidationVisit): Unit = onTypeExtension(extension, visit)
@@ -109,6 +110,9 @@ public abstract class GValidationVisitor {
 		override fun onDirective(directive: GDirective, data: Any?, visit: Visit): Unit = this@GValidationVisitor.onDirective(directive, ValidationVisit(visit))
 		override fun onDirectiveDefinition(definition: GDirectiveDefinition, data: Any?, visit: Visit): Unit =
 			this@GValidationVisitor.onDirectiveDefinition(definition, ValidationVisit(visit))
+
+		override fun onDirectiveExtension(extension: GDirectiveExtension, data: Any?, visit: Visit): Unit =
+			this@GValidationVisitor.onDirectiveExtension(extension, ValidationVisit(visit))
 		override fun onDocument(document: GDocument, data: Any?, visit: Visit): Unit = this@GValidationVisitor.onDocument(document, ValidationVisit(visit))
 		override fun onEnumType(type: GEnumType, data: Any?, visit: Visit): Unit = this@GValidationVisitor.onEnumType(type, ValidationVisit(visit))
 		override fun onEnumTypeExtension(extension: GEnumTypeExtension, data: Any?, visit: Visit): Unit =

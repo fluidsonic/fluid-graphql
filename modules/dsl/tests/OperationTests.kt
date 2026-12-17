@@ -25,7 +25,6 @@ class OperationTests {
 				mutation {
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -40,7 +39,6 @@ class OperationTests {
 				{
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -55,7 +53,6 @@ class OperationTests {
 				subscription {
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -75,7 +72,6 @@ class OperationTests {
 				{
 					foo(a: 1, b: null)
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -124,7 +120,6 @@ class OperationTests {
 						__typename
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -139,7 +134,6 @@ class OperationTests {
 				mutation Foo {
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -154,7 +148,6 @@ class OperationTests {
 				query Foo {
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -169,7 +162,6 @@ class OperationTests {
 				subscription Foo {
 					__typename
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -230,7 +222,6 @@ class OperationTests {
 					field2
 					field3
 				}
-
 			""".trimIndent(),
 		)
 	}

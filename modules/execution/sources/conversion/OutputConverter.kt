@@ -1,6 +1,11 @@
 package io.fluidsonic.graphql
 
 // FIXME Also dispatch to execution.outputConverter for non-null & list.
+//
+// This object *is* the "internal method provided by the type system for determining the result coercion of
+// leafType": it is the only implementation of result coercion in the library.
+// https://spec.graphql.org/draft/#sec-Value-Completion.Coercing-Results
+// https://spec.graphql.org/draft/#CoerceResult()
 internal object OutputConverter {
 
 	fun convertOutput(
@@ -26,11 +31,24 @@ internal object OutputConverter {
 	}
 
 	// Precedence: a coercer attached to the type wins over the coercion the type performs itself.
-	// `GEnumType` has no such coercion, so its output is an unvalidated pass-through.
+	//
+	// An enum's result coercion accepts only a value naming one of its declared values, mirroring fluid's enum
+	// *input* coercion in `NodeInputConverter`. A resolver answering anything else raises here, so the failure
+	// travels the very path a failing scalar coercion already takes: it becomes this field's execution error and
+	// `nullifyErrors` decides how far it propagates.
+	//
+	// "CoerceResult() must not return null" needs no runtime check: both `GOutputValueCoercer.coerceOutputValue`
+	// and `GScalarType.coerceOutputValue` declare a non-nullable `Any` return, and `complete` answers a null
+	// resolved value before ever reaching result coercion — so the clause is enforced by the type system.
+	// https://spec.graphql.org/draft/#sec-Scalars.Result-Coercion-and-Serialization
+	// https://spec.graphql.org/draft/#sec-Enums.Result-Coercion
 	private fun coerceLeafValue(value: Any, type: GLeafType, context: Context): Any = when (val coercer = type.outputValueCoercer) {
 		null -> when (type) {
 			is GScalarType -> context.enrichingCoercionFailure { type.coerceOutputValue(value) }
-			is GEnumType -> value
+			is GEnumType -> (value as? String)
+				?.let { type.value(it) }
+				?.name
+				?: context.invalid(details = "valid values: ${type.values.sortedBy { it.name }.joinToString(separator = ", ") { it.name }}")
 		}
 
 		else -> coerceValueWithCoercer(coercer = coercer, context = context)
@@ -82,7 +100,7 @@ internal object OutputConverter {
 			invalid(details = exception.errors.first().message)
 		}
 
-		private fun invalid(details: String): Nothing = GError(
+		fun invalid(details: String): Nothing = GError(
 			message = buildString {
 				append("Output coercion encountered an invalid resolved value for field '")
 				append(fieldDefinition.name)

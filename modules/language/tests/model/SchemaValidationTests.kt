@@ -67,6 +67,51 @@ class SchemaValidationTests {
 		)
 	}
 
+	// §3.10.2 requirement 5 — "The @oneOf directive must not be provided by an Input Object type extension."
+	//
+	// graphql@17.0.2 emits neither this error nor the field errors that follow it: its `isOneOf` reads the definition
+	// node alone and so ignores the directive on an extension entirely. fluid reads the merged type, which is why the
+	// two nullability errors come along — the prohibition is what stops such a schema being silently accepted.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
+	@Test
+	fun oneOfOnInputObjectExtension_failsValidation() {
+		val schema = schemaOf("type Query { f(a: Foo): Int } input Foo { a: Int! b: Int! } extend input Foo @oneOf")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf(
+				"Directive @oneOf must not be applied to an input object type extension.",
+				"OneOf input field Foo.a must be nullable.",
+				"OneOf input field Foo.b must be nullable.",
+			),
+		)
+	}
+
+	// §3.10.2 requirement 6 — a field an extension adds to a OneOf Input Object must be nullable.
+	// graphql@17.0.2 gives the identical single message.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
+	@Test
+	fun oneOfBaseWithNonNullFieldFromExtension_failsValidation() {
+		val schema = schemaOf("type Query { f(a: Foo): Int } input Foo @oneOf { a: Int } extend input Foo { b: Int! }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("OneOf input field Foo.b must be nullable."),
+		)
+	}
+
+	// §3.10.2 requirement 7 — nor may it have a default value.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
+	@Test
+	fun oneOfBaseWithDefaultedFieldFromExtension_failsValidation() {
+		val schema = schemaOf("type Query { f(a: Foo): Int } input Foo @oneOf { a: Int } extend input Foo { b: Int = 3 }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("OneOf input field Foo.b cannot have a default value."),
+		)
+	}
+
 	@Test
 	fun validSchema_reportsNoErrors() {
 		val schema = schemaOf("interface I { a: Int } type Query implements I { a: Int } input In @oneOf { a: Int b: String }")
@@ -207,6 +252,8 @@ class SchemaValidationTests {
 		)
 	}
 
+	// "A Union type must include one or more unique member types." — the empty half of §3.8.1.
+	// https://spec.graphql.org/draft/#sec-Unions.Type-Validation
 	@Test
 	fun emptyUnionType_failsValidation() {
 		val schema = schemaOf("type Query { x: Int } union Un")
@@ -217,6 +264,8 @@ class SchemaValidationTests {
 		)
 	}
 
+	// "An Enum type must define one or more unique enum values." — the "one or more" half of §3.9.3.
+	// https://spec.graphql.org/draft/#sec-Enums.Type-Validation
 	@Test
 	fun emptyEnumType_failsValidation() {
 		val schema = schemaOf("type Query { x: Int } enum En")
@@ -248,6 +297,19 @@ class SchemaValidationTests {
 				"Type T must define one or more fields.",
 				"Interface field I.a expected but T does not provide it.",
 			),
+		)
+	}
+
+	// "The subscription root operation type … must be an Object type." Only the query and mutation halves of §3.3.1's
+	// object-type rule were pinned; this closes the subscription hole. graphql@17.0.2 emits the identical string.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	@Test
+	fun nonObjectSubscriptionRootType_failsValidation() {
+		val schema = schemaOf("schema { query: Q subscription: U } type Q { a: Int } union U = Q")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Subscription root type must be Object type if provided, it cannot be U."),
 		)
 	}
 

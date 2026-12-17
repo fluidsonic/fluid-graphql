@@ -1,5 +1,8 @@
 package io.fluidsonic.graphql
 
+// https://spec.graphql.org/draft/#sec-Directives-Are-in-Valid-Locations
+// https://spec.graphql.org/draft/#sec-Directives-Are-in-Valid-Locations.Formal-Specification
+// https://spec.graphql.org/draft/#sec-Directives-Are-in-Valid-Locations.Explanatory-Text
 internal class DirectiveLocationValidityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onDirective(directive: GDirective, visit: GValidationVisit) {

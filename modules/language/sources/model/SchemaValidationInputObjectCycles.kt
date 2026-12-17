@@ -14,7 +14,7 @@ package io.fluidsonic.graphql
  * its fields is supplied, so *any* field that is not an input object rescues it, and every field that is one
  * carries the obligation whether or not it is non-null.
  */
-// https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Objects.Circular-References
 internal fun validateInputObjectFiniteValues(schema: GSchema, errors: MutableList<GError>) {
 	val states = schema.types.filterIsInstance<GInputObjectType>()
 		.associateTo(linkedMapOf()) { it.name to InputObjectFiniteValueState(type = it) }
@@ -217,6 +217,9 @@ private class InputObjectCycleStep(val label: String, val node: GName)
  * definition order, so a cycle is reported where the walk closes it rather than once per type it passes through.
  * That is why this is a class rather than a function: the path it has walked has to survive across those calls.
  */
+// §3.10.5's final clause — "InputObjectDefaultValueHasCycle(inputObject) must be false" — is a requirement in its
+// own right, distinct from the algorithm it names, and this class is where it is enforced.
+// https://spec.graphql.org/draft/#InputObjectDefaultValueHasCycle()
 // https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
 internal class InputObjectDefaultValueCycleDetector(private val schema: GSchema, private val errors: MutableList<GError>) {
 
@@ -237,6 +240,10 @@ internal class InputObjectDefaultValueCycleDetector(private val schema: GSchema,
 	 *
 	 * A field supplied explicitly as `null` counts as supplied, and so breaks the chain of omissions.
 	 */
+	// The algorithm's per-field entry: the `underlyingNamedType as? GInputObjectType ?: continue` below is its
+	// "underlying named type is not an input object → false" test, and the two branches are its supplied-value and
+	// own-default cases.
+	// https://spec.graphql.org/draft/#InputFieldDefaultValueHasCycle()
 	private fun descendIntoFields(type: GInputObjectType, suppliedValuesByFieldName: Map<String, GValue>) {
 		for (field in type.argumentDefinitions) {
 			val fieldType = schema.resolveType(field.type)?.underlyingNamedType as? GInputObjectType ?: continue
@@ -253,6 +260,8 @@ internal class InputObjectDefaultValueCycleDetector(private val schema: GSchema,
 	/**
 	 * Reports [field] if the path already runs through it, and otherwise walks its default value.
 	 */
+	// The algorithm's field's-own-default branch, including its `visitedFields` test.
+	// https://spec.graphql.org/draft/#InputFieldDefaultValueHasCycle()
 	private fun descendIntoFieldDefaultValue(field: GArgumentDefinition, fieldType: GInputObjectType, label: String) {
 		val defaultValue = field.defaultValue ?: return
 		val cyclePosition = fieldPathPositionByLabel[label]

@@ -5,6 +5,7 @@ package io.fluidsonic.graphql
  *
  * The referenced fragment is resolved by [GDocument.fragment] using [name].
  */
+// https://spec.graphql.org/draft/#FragmentSpread
 public class GFragmentSelection(
 	name: GName,
 	directives: List<GDirective> = emptyList(),

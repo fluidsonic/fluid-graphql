@@ -22,6 +22,9 @@ private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErro
 // https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
 // https://spec.graphql.org/draft/#sec-Enums.Type-Validation
 // https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Enum-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 class SchemaValidationMemberUniquenessTests {
 
 	@Test
@@ -76,6 +79,31 @@ class SchemaValidationMemberUniquenessTests {
 		)
 	}
 
+	// §3.7.5 requirement 6 — an interface field's arguments must be unique within that field.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+	@Test
+	fun duplicateInterfaceFieldArgument_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } interface I { f(a: String, a: Int): String }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Argument \"I.f(a:)\" can only be defined once."),
+		)
+	}
+
+	// §3.7.6 clause 2 — "All fields of an Interface type extension must have unique names": the *within one
+	// extension* reading, distinct from the definition-plus-extension case above.
+	// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
+	@Test
+	fun duplicateFieldWithinOneInterfaceExtension_failsValidation() {
+		val schema = schemaOf("type Query { a: I } interface I { x: Int } extend interface I { y: Int y: Int } type T implements I { x: Int y: Int }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Field \"I.y\" can only be defined once."),
+		)
+	}
+
 	// An input field is reported as a "Field" too, which is why the message does not name the kind.
 	@Test
 	fun duplicateInputFieldInOneDefinition_failsValidation() {
@@ -87,6 +115,8 @@ class SchemaValidationMemberUniquenessTests {
 		)
 	}
 
+	// §3.10.2 requirement 3 — a field the definition and an extension both declare.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 	@Test
 	fun duplicateInputFieldAcrossDefinitionAndExtension_failsValidation() {
 		val schema = schemaOf("input In { a: String } extend input In { a: Int } type Query { f(i: In): String }")
@@ -94,6 +124,18 @@ class SchemaValidationMemberUniquenessTests {
 		assertEquals(
 			actual = schema.validate().map { it.message },
 			expected = listOf("Field \"In.a\" can only be defined once."),
+		)
+	}
+
+	// §3.10.2 requirement 2 — the *within one extension* reading of the same rule.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
+	@Test
+	fun duplicateInputFieldWithinOneExtension_failsValidation() {
+		val schema = schemaOf("input In { a: String } extend input In { b: Int b: Int } type Query { f(i: In): String }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Field \"In.b\" can only be defined once."),
 		)
 	}
 
@@ -107,6 +149,7 @@ class SchemaValidationMemberUniquenessTests {
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Enum-Extensions.Type-Validation
 	@Test
 	fun duplicateEnumValueAcrossDefinitionAndExtension_failsValidation() {
 		val schema = schemaOf("enum E { A B } extend enum E { A } type Query { f: E }")
@@ -114,6 +157,19 @@ class SchemaValidationMemberUniquenessTests {
 		assertEquals(
 			actual = schema.validate().map { it.message },
 			expected = listOf("Enum value \"E.A\" can only be defined once."),
+		)
+	}
+
+	// "All values of an Enum type extension must be unique" — the *within one extension* reading, distinct from the
+	// definition-plus-extension case above. graphql@17.0.2 answers the same message from validateSDL.
+	// https://spec.graphql.org/draft/#sec-Enum-Extensions.Type-Validation
+	@Test
+	fun duplicateEnumValueWithinOneExtension_failsValidation() {
+		val schema = schemaOf("enum E { A } extend enum E { X X } type Query { f: E }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Enum value \"E.X\" can only be defined once."),
 		)
 	}
 

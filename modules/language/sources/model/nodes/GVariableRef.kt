@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
 /** A GraphQL variable reference (`$name`) within a value position. */
+// https://spec.graphql.org/draft/#Variable
 public class GVariableRef(name: GName, origin: GDocumentPosition? = null, extensions: GNodeExtensionSet<GVariableRef> = GNodeExtensionSet.empty()) :
 	GValue(
 		extensions = extensions,

@@ -3,8 +3,12 @@ package io.fluidsonic.graphql
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
+// Collect the selection set's fields, then execute the collected field map — the two halves of every
+// selection set's execution, at the root and at every nested composite position alike.
+// https://spec.graphql.org/draft/#sec-Executing-Selection-Sets
 internal object DefaultSelectionSetExecutor {
 
+	// https://spec.graphql.org/draft/#sec-Field-Collection
 	// https://spec.graphql.org/draft/#CollectFields()
 	private fun collectFieldSelections(
 		selectionSet: GSelectionSet,
@@ -112,6 +116,14 @@ internal object DefaultSelectionSetExecutor {
 	// Composes https://spec.graphql.org/draft/#CollectFields() with
 	// https://spec.graphql.org/draft/#ExecuteCollectedFields(). The draft's `ExecuteCollectedFields` receives an
 	// already-collected field map; this takes the enclosing selection set and collects it first.
+	// https://spec.graphql.org/draft/#sec-Executing-Collected-Fields
+	//
+	// The collected field map is insertion-ordered and keyed by response key in collection order, and every
+	// downstream stage — `toMap`, `mapValues`, `filterValues`, `GResult.flatten` — preserves that order, so
+	// response entries appear in the order they were requested. A response key that is collected twice keeps the
+	// position of its first occurrence, because `getOrPut` above appends to the entry that is already there.
+	// https://spec.graphql.org/draft/#sec-Serialized-Map-Ordering
+	// https://spec.graphql.org/draft/#sec-Objects.Field-Ordering
 	suspend fun execute(
 		selectionSet: GSelectionSet,
 		parent: Any,
@@ -146,7 +158,11 @@ internal object DefaultSelectionSetExecutor {
 							selections = selections,
 							parent = parent,
 							parentType = parentType,
-							path = path.addName(selections.first().name),
+							// The path segment is the *response key*, so an alias survives into the error path and the
+							// path stays walkable into the response.
+							// https://spec.graphql.org/draft/#sec-Response-Position
+							// https://spec.graphql.org/draft/#sec-Errors.Execution-Errors
+							path = path.addName(key),
 							context = context,
 						)
 					}
@@ -158,8 +174,11 @@ internal object DefaultSelectionSetExecutor {
 		}
 	}
 
-	// The serial counterpart of [execute], so it composes the same two algorithms.
+	// The serial counterpart of [execute], so it composes the same two algorithms — and preserves the collected
+	// field map's order for the same reason.
 	// https://spec.graphql.org/draft/#sec-Normal-and-Serial-Execution
+	// https://spec.graphql.org/draft/#sec-Serialized-Map-Ordering
+	// https://spec.graphql.org/draft/#sec-Objects.Field-Ordering
 	suspend fun executeSerially(
 		selectionSet: GSelectionSet,
 		parent: Any,
@@ -187,12 +206,15 @@ internal object DefaultSelectionSetExecutor {
 		visitedFragments = mutableSetOf(),
 	).flatMapValue { fieldSelections ->
 		fieldSelections
-			.mapValues { (_, fieldSelections) ->
+			.mapValues { (key, fieldSelections) ->
 				context.fieldSelectionExecutor.execute(
 					selections = fieldSelections,
 					parent = parent,
 					parentType = parentType,
-					path = path.addName(fieldSelections.first().name),
+					// The response key, for the same reason as on the parallel path above.
+					// https://spec.graphql.org/draft/#sec-Response-Position
+					// https://spec.graphql.org/draft/#sec-Errors.Execution-Errors
+					path = path.addName(key),
 					context = context,
 				)
 			}
@@ -219,6 +241,11 @@ internal object DefaultSelectionSetExecutor {
 		?: GResult.success()
 
 	// FIXME improve type casting
+	// "Allows for conditional exclusion during execution as described by the `if` argument" — for both directives at
+	// once, and the conjunction §3.13.2's Note describes: a selection is queried only when the `@skip` condition is
+	// false AND the `@include` condition is true.
+	// https://spec.graphql.org/draft/#sec--skip
+	// https://spec.graphql.org/draft/#sec--include
 	private fun GSelection.isIncluded(fieldSelectionPath: GPath, context: DefaultExecutorContext): GResult<Boolean> {
 		val skip = getDirectiveValues(GLanguage.defaultSkipDirective, fieldSelectionPath = fieldSelectionPath, context = context)
 			.ifErrors { return GResult.failure(it) }

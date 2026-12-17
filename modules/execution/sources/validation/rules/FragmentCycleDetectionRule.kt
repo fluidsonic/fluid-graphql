@@ -1,6 +1,10 @@
 package io.fluidsonic.graphql
 
-// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Fragment-Spreads-Must-Not-Form-Cycles
+// `visitedFragments` and `pathIndexByName` are keyed by fragment NAME rather than by spread identity, matching
+// graphql-js' `spreadPathIndexByName` — which is why reconvergence on a fragment already off the current path is not
+// a cycle.
+// https://spec.graphql.org/draft/#sec-Fragment-Spreads-Must-Not-Form-Cycles.Formal-Specification
 internal class FragmentCycleDetectionRule(context: GValidationContext) : ValidationRule(context) {
 
 	private val path: MutableList<GFragmentSelection> = mutableListOf()
@@ -13,6 +17,10 @@ internal class FragmentCycleDetectionRule(context: GValidationContext) : Validat
 
 	/**
 	 * Reports every cycle reachable from [definition], naming the spreads that close it.
+	 *
+	 * The work-list loop below IS the specification's `DetectFragmentCycles` recursion, and `onFragmentDefinition`
+	 * runs it once per fragment definition rather than only for those an operation reaches.
+	 * https://spec.graphql.org/draft/#DetectFragmentCycles()
 	 *
 	 * Driven by an explicit work list rather than by recursion. Selection-set nesting is bounded by the
 	 * recursive-descent parser, but a fragment spread leads to another fragment definition, which is *not* nested

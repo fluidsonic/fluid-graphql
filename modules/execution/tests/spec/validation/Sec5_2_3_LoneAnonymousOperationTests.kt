@@ -7,6 +7,8 @@ import kotlin.test.Test
 
 // GraphQL Spec — Lone Anonymous Operation
 // https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation
+// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation.Formal-Specification
+// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation.Explanatory-Text
 class Sec5_2_3_LoneAnonymousOperationTests {
 
 	@Test
@@ -48,6 +50,51 @@ class Sec5_2_3_LoneAnonymousOperationTests {
 			""",
 			schema = """
 				|type Query { id: ID }
+			""",
+		)
+	}
+
+	// The Formal Specification keys on operations *without a name*, not on the query shorthand the Explanatory Text
+	// happens to illustrate it with: a lone anonymous mutation is fine, and an anonymous mutation beside a named query
+	// is not. graphql@17.0.2 agrees on both — 0 errors and 1 error at 1:1.
+	// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation.Formal-Specification
+	@Test
+	fun testAcceptsAnonymousNonQueryOperationAlone() {
+		assertValidationRule(
+			rule = ::AnonymousOperationExclusivityRule,
+			errors = emptyList(),
+			document = """
+				|mutation { id }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|type Mutation { id: ID }
+			""",
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation.Formal-Specification
+	@Test
+	fun testRejectsAnonymousMutationWithNamedQuery() {
+		assertValidationRule(
+			rule = ::AnonymousOperationExclusivityRule,
+			errors = listOf(
+				"""
+				The document must not contain more than one operation if it contains an anonymous operation.
+
+				<document>:1:1
+				1 | mutation { id }
+				  | ^
+				2 | query Q { id }
+			""",
+			),
+			document = """
+				|mutation { id }
+				|query Q { id }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|type Mutation { id: ID }
 			""",
 		)
 	}

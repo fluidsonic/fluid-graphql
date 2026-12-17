@@ -1,6 +1,9 @@
 package io.fluidsonic.graphql
 
-// FIXME do we need to consider @skip and @include? if so, can we merge the code with Executor.collectFieldSelections?
+// `@skip` and `@include` are deliberately ignored: two selections that could never both be present at runtime must
+// still be mergeable, because the directives' arguments may be variables and the check has to be decidable statically.
+// Upstream's `OverlappingFieldsCanBeMergedRule` ignores them too, which `testIgnoresSkipAndIncludeWhenDecidingExclusivity`
+// pins.
 // This is a port of graphql-js' OverlappingFieldsCanBeMergedRule.
 // https://spec.graphql.org/draft/#sec-Field-Selection-Merging
 internal class SelectionUnambiguityRule(context: GValidationContext) : ValidationRule(context) {
@@ -26,6 +29,9 @@ internal class SelectionUnambiguityRule(context: GValidationContext) : Validatio
 		}
 	}
 
+	// Implements `FieldsInSetCanMerge()`.
+	// https://spec.graphql.org/draft/#sec-Field-Selection-Merging.Formal-Specification
+	// https://spec.graphql.org/draft/#FieldsInSetCanMerge()
 	private fun findConflictsWithinSelectionSet(parentType: GNamedType?, selectionSet: GSelectionSet): List<Conflict> {
 		val conflicts = mutableListOf<Conflict>()
 		val (fieldMap, fragmentSpreads) = getFieldsAndFragmentSpreads(parentType = parentType, selectionSet = selectionSet)
@@ -283,7 +289,9 @@ internal class SelectionUnambiguityRule(context: GValidationContext) : Validatio
 		for (selection in selectionSet.selections) {
 			when (selection) {
 				is GFieldSelection -> {
-					// FIXME Will this work for introspection queries?
+					// An introspection meta-field has no entry in its parent type's field definitions, so `type` stays
+					// null and the pair is never shape-checked — the same as upstream, whose `getFieldDef` finds no
+					// definition for one either. `testDoesNotShapeCheckMetaFields` pins it.
 					val definition = (parentType as? GNode.WithFieldDefinitions)?.fieldDefinition(selection.name)
 
 					fieldMap.fieldsByResponseName.getOrPut(selection.alias ?: selection.name) { mutableListOf() } += ResolvedField(
@@ -321,7 +329,9 @@ private fun subfieldConflicts(conflicts: List<Conflict>, responseName: String, n
 	)
 }
 
-// FIXME default values
+// Argument *nodes* are compared, so an omitted argument that has a default value is not equal to the same argument
+// given that value explicitly. That matches upstream, which likewise compares the AST rather than coerced values —
+// pinned by `testRejectsOmittedArgumentThatHasADefaultValue`.
 private fun argumentValuesAreEqual(selection1: GFieldSelection, selection2: GFieldSelection): Boolean {
 	if (selection1.arguments.size != selection2.arguments.size) {
 		return false
@@ -334,7 +344,14 @@ private fun argumentValuesAreEqual(selection1: GFieldSelection, selection2: GFie
 	}
 }
 
-/** Returns whether [type1] and [type2] can never describe the same value — note the inverted polarity. */
+/**
+ * Returns whether [type1] and [type2] can never describe the same value — note the inverted polarity.
+ *
+ * This is `SameResponseShape()` inverted: it answers `true` exactly where the algorithm's steps would fail.
+ *
+ * @see <a href="https://spec.graphql.org/draft/#sec-Field-Selection-Merging.Formal-Specification">GraphQL specification: Field Selection Merging</a>
+ * @see <a href="https://spec.graphql.org/draft/#SameResponseShape()">GraphQL specification: SameResponseShape()</a>
+ */
 private fun doTypesConflict(type1: GType, type2: GType): Boolean = when {
 	type1 is GListType -> if (type2 is GListType) doTypesConflict(type1.elementType, type2.elementType) else true
 	type2 is GListType -> true

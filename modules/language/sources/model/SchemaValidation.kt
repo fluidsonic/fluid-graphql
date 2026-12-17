@@ -28,6 +28,8 @@ public fun GSchema.assertValid() {
  *
  * - a query root operation type is missing, a root operation type does not name an object type, or one object
  *   type serves as more than one root operation type,
+ * - the schema, or a type, applies the same non-repeatable directive more than once, counting what the schema's or
+ *   the type's extensions apply: `type Foo @m` plus `extend type Foo @m` applies `@m` twice,
  * - a directive definition declares no location, declares an argument name twice, or its name, or the name, type
  *   or deprecation of one of its arguments, breaks one of the rules below,
  * - a type defines no member at all — no field, no input field, no union member type, no enum value,
@@ -46,12 +48,11 @@ public fun GSchema.assertValid() {
  *   marked `@deprecated` where the interface field is not,
  * - a field of a `@oneOf` input object is non-null or carries a default value,
  * - an input object no finite value can satisfy because its required fields form a cycle, or whose field default
- *   values form one.
+ *   values form one,
+ * - an argument, input field or directive argument carries a default value its own type does not accept.
  *
- * One rule of `validateSchema()` in graphql-js is deliberately not among these: that a default value must be
- * accepted by its own type. fluid checks it too, but from `ValueValidityRule` while validating a *document*
- * against this schema, so a schema carrying such a default value is reported there rather than here. Every other
- * rule upstream checks is checked — here, or by the [GSchema] factory for the structural problems above.
+ * Every rule `validateSchema()` checks in graphql-js is checked — here, or by the [GSchema] factory for the
+ * structural problems above.
  *
  * A [GSchema] is immutable, so the answer is computed on the first call and that exact list — the same
  * instance — is returned by every later call. There is no cache to invalidate: what is true once stays true.
@@ -77,6 +78,8 @@ internal fun validateSchema(schema: GSchema): List<GError> {
 	val errors = mutableListOf<GError>()
 
 	validateMemberNameUniqueness(schema = schema, errors = errors)
+	validateOneOfOnInputObjectExtensions(schema = schema, errors = errors)
+	validateSchemaDirectives(schema = schema, errors = errors)
 	validateRootOperationTypes(schema = schema, errors = errors)
 	validateDirectiveDefinitions(schema = schema, errors = errors)
 
@@ -85,8 +88,19 @@ internal fun validateSchema(schema: GSchema): List<GError> {
 	for (type in schema.types) {
 		validateTypeHasMembers(type = type, errors = errors)
 
+		// Outside the `when` so that it applies to every type kind — including scalars, whose arm does nothing else.
+		// `schema.types` holds the *merged* types, which is what makes one call here cover a definition's own repeat,
+		// the definition-plus-extension case and the extension-plus-extension case.
+		validateDirectiveApplicationUniqueness(
+			schema = schema,
+			directives = type.directives,
+			subjectLabel = "type ${type.name}",
+			subjectNode = type.nameNode,
+			errors = errors,
+		)
+
 		when (type) {
-			is GEnumType -> validateEnumValues(type = type, errors = errors)
+			is GEnumType -> validateEnumValues(schema = schema, type = type, errors = errors)
 			is GUnionType -> validateUnionMembers(schema = schema, type = type, errors = errors)
 
 			is GInputObjectType -> {
@@ -122,7 +136,11 @@ internal fun validateSchema(schema: GSchema): List<GError> {
  * so a schema naming the same enum for two operations reports two "must be Object type" errors and no
  * collision.
  */
+// This is also what enforces §6.2's single requirement — "the schema must provide a query root operation
+// type", and a mutation or subscription root operation type respectively for those operations — since §6.2
+// restates §3.3.1's rule rather than adding one of its own.
 // https://spec.graphql.org/draft/#sec-Root-Operation-Types
+// https://spec.graphql.org/draft/#sec-Executing-Operations
 private fun validateRootOperationTypes(schema: GSchema, errors: MutableList<GError>) {
 	val operationTypesByRootTypeName = linkedMapOf<String, MutableList<GOperationType>>()
 

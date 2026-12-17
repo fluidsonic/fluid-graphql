@@ -1,5 +1,6 @@
 package testing
 
+import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GError
 import io.fluidsonic.graphql.GExecutor
 import io.fluidsonic.graphql.GraphQL
@@ -13,12 +14,17 @@ import io.fluidsonic.graphql.value
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // GraphQL Spec — Executing Fields
+// `testNestedObjectField` is also what pins `ResolveFieldValue()`'s delivery of the parent object value, and
+// `sec-Value-Resolution`'s claim that the resolver receives it.
 // https://spec.graphql.org/draft/#sec-Executing-Fields
+// https://spec.graphql.org/draft/#sec-Value-Resolution
+// https://spec.graphql.org/draft/#ResolveFieldValue()
 class ExecutingFieldsTests {
 
 	// --- Basic field execution ---
@@ -312,6 +318,10 @@ class ExecutingFieldsTests {
 		assertEquals(expected = "fooValue", actual = data["foo"])
 	}
 
+	// Neither directive has precedence over the other: the field is queried only if the @skip condition is false *and*
+	// the @include condition is true, so it is excluded here because @skip is true — not because @skip outranks
+	// @include. The same exclusion would follow from @include being false with @skip absent.
+	// https://spec.graphql.org/draft/#sec--include
 	@Test
 	fun testSkipTrueOverridesIncludeTrue() = runTest {
 		val schema = GraphQL.schema {
@@ -321,11 +331,137 @@ class ExecutingFieldsTests {
 			}
 		}
 		val executor = GExecutor.default(schema = schema)
-		// @skip(if: true) @include(if: true) → field is excluded (skip wins)
+		// @skip(if: true) @include(if: true) → field is excluded, because the @skip condition is true
 		val result = executor.serializeResult(executor.execute("{ foo @skip(if: true) @include(if: true) bar }"))
 		val data = result["data"] as Map<*, *>
 		assertTrue("foo" !in data)
 		assertEquals(expected = "barValue", actual = data["bar"])
+	}
+
+	// The second half of §3.13.2's converse clause: a field "must not be queried if either the @skip condition is true
+	// OR the @include condition is false". Here @skip is false and @include is false, so the *second* disjunct alone
+	// excludes it — with both directives present, which is what makes this cell distinct from the two single-directive
+	// cases above.
+	// https://spec.graphql.org/draft/#sec--include
+	// https://spec.graphql.org/draft/#sec--skip
+	@Test
+	fun testIncludeFalseExcludesEvenWhenSkipIsFalse() = runTest {
+		val schema = GraphQL.schema {
+			Query {
+				field("foo" of String) { resolve { "fooValue" } }
+				field("bar" of String) { resolve { "barValue" } }
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute("{ foo @skip(if: false) @include(if: false) bar }"))
+
+		assertEquals(actual = result, expected = mapOf("data" to mapOf("bar" to "barValue")))
+	}
+
+	// --- ExecuteField() step order and first-entry-wins ---
+
+	// `ExecuteField()` runs `CoerceArgumentValues()` *before* `ResolveFieldValue()`, so a field whose arguments cannot
+	// be coerced is never resolved at all. That the resolver did not run is the whole claim; the error message alone
+	// would be satisfied by an implementation that resolved first and reported afterwards.
+	//
+	// The non-validating overload is required: `ArgumentRequirementRule` would reject the document before execution.
+	// graphql@17.0.2 answers `data: {"needs":null}` with one error at `path=["needs"]`, and its resolver likewise
+	// does not run.
+	// https://spec.graphql.org/draft/#sec-Executing-Fields
+	// https://spec.graphql.org/draft/#ExecuteField()
+	@Test
+	fun testArgumentCoercionPrecedesResolution() = runTest {
+		var resolverRan = false
+		val schema = GraphQL.schema {
+			Query {
+				field("needs" of String) {
+					argument("arg" of !Int)
+					resolve {
+						resolverRan = true
+
+						"resolved"
+					}
+				}
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.execute(GDocument.parse("{ needs }").valueOrThrow())
+		val serialized = executor.serializeResult(result)
+
+		assertFalse(resolverRan, "the arguments failed to coerce, so the field must never have been resolved")
+		assertTrue(serialized.containsKey("data"), "an execution error keeps the 'data' key: $serialized")
+		assertEquals(actual = serialized["data"], expected = mapOf("needs" to null))
+
+		val error = result.errors.single()
+		assertFalse(error.isRequestError, "an input coercion failure during CoerceArgumentValues is an execution error")
+		assertEquals(actual = assertNotNull(error.path).elements.map { it.toString() }, expected = listOf("needs"))
+	}
+
+	// "Let field be the first entry in fields" — so a field set built from two selections with *differing arguments*
+	// uses the first selection's arguments and resolves exactly once. `testMultipleAliasesSameField` cannot tell
+	// first from last, because its two selections carry distinct aliases rather than merging.
+	//
+	// The non-validating overload is required: merged fields with differing arguments are not a valid document, so
+	// `SelectionUnambiguityRule` would turn this into a request error. graphql@17.0.2 answers `{e: Hello, A}`.
+	// https://spec.graphql.org/draft/#sec-Executing-Collected-Fields
+	// https://spec.graphql.org/draft/#sec-Executing-Fields
+	// https://spec.graphql.org/draft/#ExecuteCollectedFields()
+	// https://spec.graphql.org/draft/#ExecuteField()
+	@Test
+	fun testArgumentsComeFromTheFirstEntryOfTheFieldSet() = runTest {
+		val schema = GraphQL.schema {
+			Query {
+				field("greet" of String) {
+					argument("name" of String)
+					resolve { "Hello, ${arguments["name"]}" }
+				}
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val document = GDocument.parse("""{ e: greet(name: "A") e: greet(name: "B") }""").valueOrThrow()
+
+		assertEquals(
+			expected = mapOf("data" to mapOf("e" to "Hello, A")),
+			actual = executor.serializeResult(executor.execute(document)),
+		)
+	}
+
+	// `ResolveFieldValue()` delivers two things and this asserts both in one place: the resolver receives exactly the
+	// object value its enclosing field's resolver returned, and the coerced argument values for its own arguments.
+	// https://spec.graphql.org/draft/#sec-Value-Resolution
+	// https://spec.graphql.org/draft/#ResolveFieldValue()
+	@Test
+	fun testResolverReceivesParentAndArguments() = runTest {
+		val parentValue = InnerData("the-parent")
+		var observedParent: Any? = null
+		var observedArguments: Map<String, Any?>? = null
+		val schema = GraphQL.schema {
+			val Inner by type
+
+			Object<InnerData>(Inner) {
+				field("echo" of String) {
+					argument("n" of Int)
+					resolve { parent ->
+						observedParent = parent
+						observedArguments = arguments
+
+						"echoed"
+					}
+				}
+			}
+
+			Query {
+				field("inner" of Inner) { resolve { parentValue } }
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+
+		assertEquals(
+			expected = mapOf("data" to mapOf("inner" to mapOf("echo" to "echoed"))),
+			actual = executor.serializeResult(executor.execute("{ inner { echo(n: 7) } }")),
+		)
+		assertTrue(observedParent === parentValue, "the resolver must receive the very object its parent resolver returned")
+		assertEquals(actual = observedArguments, expected = mapOf("n" to 7))
 	}
 
 	private data class InnerData(val value: String)

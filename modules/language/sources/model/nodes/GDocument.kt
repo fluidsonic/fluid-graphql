@@ -26,9 +26,16 @@ public class GDocument(
 				(!includingOrigin || origin == other.origin)
 			)
 
-	/** Returns the fragment definition with the given [name], or `null` if not found. */
+	/**
+	 * Returns the fragment definition with the given [name], or `null` if not found.
+	 *
+	 * A document declaring one name twice is invalid — `GValidationRule.fragmentDefinitionNameExclusivity` reports it —
+	 * but this still has to answer something, and it answers the **last** declaration, as graphql-js' `getFragment`
+	 * does: it builds its fragment map by assigning each definition in document order, so a later one wins. Which one
+	 * is answered is observable in the variable rules' error sets, so it is pinned rather than left to chance.
+	 */
 	public fun fragment(name: String): GFragmentDefinition? {
-		for (definition in definitions) {
+		for (definition in definitions.asReversed()) {
 			if (definition is GFragmentDefinition && definition.name == name) {
 				return definition
 			}

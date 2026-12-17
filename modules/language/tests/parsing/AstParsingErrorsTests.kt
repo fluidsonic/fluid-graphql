@@ -136,4 +136,46 @@ class AstParsingErrorsTests {
 			column = 37,
 		)
 	}
+
+	// https://spec.graphql.org/draft/#sec-Language.Operations.Query-Shorthand
+	@Test
+	fun testRejectsDescriptionOnQueryShorthand() {
+		assertSyntaxError(
+			content = """"nope" { a }""",
+			message = "Syntax Error: Unexpected description, descriptions are not supported on shorthand queries.",
+			line = 1,
+			column = 1,
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Language.Operations.Query-Shorthand
+	@Test
+	fun testRejectsBlockDescriptionOnQueryShorthand() {
+		assertSyntaxError(
+			content = "\"\"\"nope\"\"\" { a }",
+			message = "Syntax Error: Unexpected description, descriptions are not supported on shorthand queries.",
+			line = 1,
+			column = 1,
+		)
+	}
+
+	// §3.12.1's first clause contrasts "a field may be omitted from a selection set" — always allowed — with an EMPTY
+	// selection set, which the grammar refuses outright: `SelectionSet: { Selection+ }` requires at least one.
+	// https://spec.graphql.org/draft/#sec-Non-Null.Nullable-vs-Optional
+	@Test
+	fun testRejectsEmptySelectionSet() {
+		assertSyntaxError(
+			content = "{ }",
+			message = """Syntax Error: Expected Name, found "}".""",
+			line = 1,
+			column = 3,
+		)
+
+		assertSyntaxError(
+			content = "{ obj { } }",
+			message = """Syntax Error: Expected Name, found "}".""",
+			line = 1,
+			column = 9,
+		)
+	}
 }

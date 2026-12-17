@@ -15,6 +15,8 @@ import kotlin.test.assertTrue
 
 private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErrorsOrThrow()
 
+// https://spec.graphql.org/draft/#InputObjectDefaultValueHasCycle()
+// https://spec.graphql.org/draft/#InputFieldDefaultValueHasCycle()
 // https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
 class SchemaValidationDefaultValueCycleTests {
 
@@ -145,5 +147,32 @@ class SchemaValidationDefaultValueCycleTests {
 		val schema = schemaOf("type Query { x(a: In): Int } input In { a: In = {} }")
 
 		assertTrue(schema.validate().single().nodes.isNotEmpty(), "expected the error to point at the offending default values")
+	}
+
+	// The algorithm's first step asks whether the *value supplied for the field* has a cycle, and an explicit `null` is a
+	// supplied value: it breaks the chain of omissions rather than falling back to `B.a`'s own default. graphql@17.0.2
+	// accepts this schema too.
+	// https://spec.graphql.org/draft/#InputObjectDefaultValueHasCycle()
+	@Test
+	fun topLevelNullDefaultValue_isValid() {
+		val schema = schemaOf("type Query { x(a: A): Int } input A { b: B = null } input B { a: A = {} }")
+
+		assertEquals(actual = schema.validate(), expected = emptyList())
+	}
+
+	// The "underlying named type" step of `InputFieldDefaultValueHasCycle()` unwraps *every* list and non-null wrapper,
+	// not just one, and the matching literal is unwrapped in step with it. graphql@17.0.2 reports the identical message.
+	// https://spec.graphql.org/draft/#InputFieldDefaultValueHasCycle()
+	@Test
+	fun defaultValueCycleThroughNestedListLiterals_failsValidation() {
+		val schema = schemaOf("type Query { x(a: A): Int } input A { b: [[B]] = [[{}]] } input B { a: A = {} }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf(
+				"Invalid circular reference. The default value of Input Object field A.b references itself via the " +
+					"default values of: B.a.",
+			),
+		)
 	}
 }

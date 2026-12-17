@@ -12,13 +12,23 @@ internal data class DefaultExecutorContext(
 	override val operation: GOperationDefinition,
 	val outputConverter: OutputConverter,
 	override val root: Any,
-	override val rootType: GObjectType,
 	override val schema: GSchema,
 	val selectionSetExecutor: DefaultSelectionSetExecutor,
 	val variableInputConverter: VariableInputConverter,
 	override val variableValues: Map<String, Any?>,
 ) : GExecutorContext,
 	GRootResolverContext {
+
+	// Computed lazily, not passed into the constructor: `DefaultExecutor.makeContext` briefly builds a context for
+	// an operation whose root type the schema does not declare, ahead of the check that reports that as a request
+	// error — coercing variables must happen first, see the comment there — and that context is discarded unread.
+	// A stored property would force a throwaway stand-in value into existence for that case; a lazy one means there
+	// is nothing to stand in for, since nothing reads `rootType` before the check has already ruled the null case out.
+	override val rootType: GObjectType by lazy(LazyThreadSafetyMode.NONE) {
+		checkNotNull(schema.rootTypeForOperationType(operation.type)) {
+			"Schema is not configured for ${operation.type} operations."
+		}
+	}
 
 	override val execution: GExecutorContext
 		get() = this

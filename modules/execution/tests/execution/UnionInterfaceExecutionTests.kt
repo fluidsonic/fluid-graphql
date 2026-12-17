@@ -14,6 +14,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 // https://github.com/graphql/graphql-js/blob/master/src/execution/__tests__/union-interface-test.js
+// https://spec.graphql.org/draft/#sec-Interfaces.Result-Coercion
+// https://spec.graphql.org/draft/#sec-Unions.Result-Coercion
 class UnionInterfaceExecutionTests {
 
 	@Test
@@ -150,6 +152,85 @@ class UnionInterfaceExecutionTests {
 // 			actual = result
 // 		)
 // 	}
+
+	// §3.7.3 in full: "the result coercion of the interface is the same as the result coercion of the object." The
+	// requirement is the EQUALITY between the two positions, not any particular literal map — one Dog instance is
+	// completed once through an interface-typed field and once through an object-typed one, and the two responses
+	// must be indistinguishable. A literal-map assertion would still pass if both sides drifted together.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Result-Coercion
+	@Test
+	fun testInterfaceFieldCompletesIdenticallyToTheObjectField() = runTest {
+		val odie = Dog(name = "Odie", barks = true)
+		val schema = GraphQL.schema {
+			val Dog by type
+			val Pet by type
+
+			Interface(Pet) {
+				field("name" of String)
+			}
+
+			Object<Dog>(Dog implements Pet) {
+				field("name" of String) { resolve { it.name } }
+				field("barks" of Boolean) { resolve { it.barks } }
+			}
+
+			Query {
+				field("petAsInterface" of Pet) { resolve { odie } }
+				field("petAsObject" of Dog) { resolve { odie } }
+			}
+		}
+
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(
+			executor.execute("{ a: petAsInterface { __typename name ... on Dog { barks } } b: petAsObject { __typename name barks } }"),
+		)
+
+		@Suppress("UNCHECKED_CAST")
+		val data = result["data"] as Map<String, Any?>
+
+		assertEquals(actual = data["a"], expected = data["b"])
+		assertEquals(actual = data["b"], expected = mapOf("__typename" to "Dog", "name" to "Odie", "barks" to true))
+	}
+
+	// The union twin of the test above — §3.8.1 states the same sentence for a union member.
+	// https://spec.graphql.org/draft/#sec-Unions.Result-Coercion
+	@Test
+	fun testUnionFieldCompletesIdenticallyToTheObjectField() = runTest {
+		val odie = Dog(name = "Odie", barks = true)
+		val schema = GraphQL.schema {
+			val Cat by type
+			val Dog by type
+			val Pet by type
+
+			Object<Cat>(Cat) {
+				field("name" of String) { resolve { it.name } }
+				field("meows" of Boolean) { resolve { it.meows } }
+			}
+
+			Object<Dog>(Dog) {
+				field("name" of String) { resolve { it.name } }
+				field("barks" of Boolean) { resolve { it.barks } }
+			}
+
+			Union(Pet with Dog or Cat)
+
+			Query {
+				field("petAsUnion" of Pet) { resolve { odie } }
+				field("petAsObject" of Dog) { resolve { odie } }
+			}
+		}
+
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(
+			executor.execute("{ a: petAsUnion { __typename ... on Dog { name barks } } b: petAsObject { __typename name barks } }"),
+		)
+
+		@Suppress("UNCHECKED_CAST")
+		val data = result["data"] as Map<String, Any?>
+
+		assertEquals(actual = data["a"], expected = data["b"])
+		assertEquals(actual = data["b"], expected = mapOf("__typename" to "Dog", "name" to "Odie", "barks" to true))
+	}
 
 	@Test
 	fun testExecutesUsingUnionTypesWithInlineFragments() = runTest {

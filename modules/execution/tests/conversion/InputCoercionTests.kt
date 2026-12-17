@@ -181,6 +181,7 @@ class InputCoercionTests {
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-List.Input-Coercion
 	@Test
 	fun testListInputCoercion() = runTest {
 		assertExecution(
@@ -201,6 +202,7 @@ class InputCoercionTests {
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-List.Input-Coercion
 	@Test
 	fun testListInputCoercion_singleValueCoercedToList() = runTest {
 		assertExecution(

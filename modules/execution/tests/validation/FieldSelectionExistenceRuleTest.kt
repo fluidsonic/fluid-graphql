@@ -204,6 +204,32 @@ class FieldSelectionExistenceRuleTest {
 		)
 	}
 
+	// `__schema` is accessible only in the root of a *query* operation, so a mutation root does not carry it either —
+	// graphql@17.0.2 rejects the same document with `Cannot query field "__schema" on type "Mutation".`
+	// https://spec.graphql.org/draft/#sec-Schema-Introspection
+	@Test
+	fun testRejectsSchemaIntrospectionOnMutationRoot() {
+		assertValidationRule(
+			rule = ::FieldSelectionExistenceRule,
+			errors = listOf(
+				"""
+				Cannot select nonexistent field '__schema' on type 'Mutation'.
+
+				<document>:1:12
+				1 | mutation { __schema }
+				  |            ^
+			""",
+			),
+			document = """
+				|mutation { __schema }
+			""",
+			schema = """
+				|type Query { id: ID! }
+				|type Mutation { touch: String }
+			""",
+		)
+	}
+
 	@Test
 	fun testRejectsTypeIntrospectionInWrongLocation() {
 		assertValidationRule(

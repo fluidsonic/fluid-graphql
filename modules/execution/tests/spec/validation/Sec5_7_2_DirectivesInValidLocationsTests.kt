@@ -91,4 +91,27 @@ class Sec5_7_2_DirectivesInValidLocationsTests {
 			""",
 		)
 	}
+
+	// Counter Example № 172 — the section's own counter-example, `@skip` on an operation.
+	@Test
+	fun testRejectsSkipOnQuery_counterExample172() {
+		assertValidationRule(
+			rule = ::DirectiveLocationValidityRule,
+			errors = listOf(
+				"""
+					Directive '@skip' is not valid on QUERY but only on FIELD, FRAGMENT_SPREAD or INLINE_FRAGMENT.
+
+					<document>:1:8
+					1 | query @skip(if: ${'$'}foo) { field }
+					  |        ^
+				""",
+			),
+			document = """
+				|query @skip(if: ${'$'}foo) { field }
+			""",
+			schema = """
+				|type Query { field: String }
+			""",
+		)
+	}
 }

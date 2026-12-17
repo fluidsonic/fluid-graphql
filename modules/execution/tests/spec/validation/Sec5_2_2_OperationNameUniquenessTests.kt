@@ -7,6 +7,9 @@ import kotlin.test.Test
 
 // GraphQL Spec — Operation Name Uniqueness
 // https://spec.graphql.org/draft/#sec-Operation-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Named-Operation-Definitions
+// https://spec.graphql.org/draft/#sec-Operation-Name-Uniqueness.Formal-Specification
+// https://spec.graphql.org/draft/#sec-Operation-Name-Uniqueness.Explanatory-Text
 class Sec5_2_2_OperationNameUniquenessTests {
 
 	@Test
@@ -30,6 +33,25 @@ class Sec5_2_2_OperationNameUniquenessTests {
 			rule = ::OperationDefinitionNameExclusivityRule,
 			errors = emptyList(),
 			document = """
+				|{ id }
+			""",
+			schema = """
+				|type Query { id: ID }
+			""",
+		)
+	}
+
+	// The Formal Specification guards the whole check with "If operationName exists", so two nameless operations draw
+	// no name-uniqueness error at all — `AnonymousOperationExclusivityRule` (§5.2.3.1) is what rejects that document.
+	// graphql@17.0.2's `UniqueOperationNamesRule` likewise reports 0.
+	// https://spec.graphql.org/draft/#sec-Operation-Name-Uniqueness.Formal-Specification
+	@Test
+	fun testAcceptsTwoAnonymousOperations() {
+		assertValidationRule(
+			rule = ::OperationDefinitionNameExclusivityRule,
+			errors = emptyList(),
+			document = """
+				|{ id }
 				|{ id }
 			""",
 			schema = """
@@ -103,14 +125,31 @@ class Sec5_2_2_OperationNameUniquenessTests {
 		)
 	}
 
+	// Counter-example 113: the name is what must be unique, not the pair of name and operation type. Confirmed
+	// against graphql@17.0.2, which reports `There can be only one operation named "GetData".` for this document
+	// and nothing for the same document with two distinct names.
 	@Test
-	fun testAcceptsDifferentOperationTypes() {
+	fun testRejectsSameNameWithDifferentOperationTypes() {
 		assertValidationRule(
 			rule = ::OperationDefinitionNameExclusivityRule,
-			errors = emptyList(),
+			errors = listOf(
+				"""
+				The document must not contain multiple operations with the same name 'GetData'.
+
+				<document>:1:7
+				1 | query GetData { id }
+				  |       ^
+				2 | mutation GetData { id }
+
+				<document>:2:10
+				1 | query GetData { id }
+				2 | mutation GetData { id }
+				  |          ^
+			""",
+			),
 			document = """
 				|query GetData { id }
-				|mutation UpdateData { id }
+				|mutation GetData { id }
 			""",
 			schema = """
 				|type Query { id: ID }

@@ -122,18 +122,23 @@ public final class io/fluidsonic/graphql/GDirectiveArgumentDefinition : io/fluid
 public final class io/fluidsonic/graphql/GDirectiveArgumentDefinition$Companion {
 }
 
-public final class io/fluidsonic/graphql/GDirectiveDefinition : io/fluidsonic/graphql/GTypeSystemDefinition, io/fluidsonic/graphql/GNode$WithArgumentDefinitions, io/fluidsonic/graphql/GNode$WithName, io/fluidsonic/graphql/GNode$WithOptionalDescription {
+public final class io/fluidsonic/graphql/GDirectiveDefinition : io/fluidsonic/graphql/GTypeSystemDefinition, io/fluidsonic/graphql/GNode$WithArgumentDefinitions, io/fluidsonic/graphql/GNode$WithName, io/fluidsonic/graphql/GNode$WithOptionalDeprecation, io/fluidsonic/graphql/GNode$WithOptionalDescription {
 	public static final field Companion Lio/fluidsonic/graphql/GDirectiveDefinition$Companion;
-	public fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;ZLjava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;ZLjava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Ljava/lang/String;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;ZLjava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;ZLjava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/Set;ZLjava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/Set;ZLjava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun argumentDefinition (Ljava/lang/String;)Lio/fluidsonic/graphql/GArgumentDefinition;
 	public fun argumentDefinition (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;
+	public fun directive (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirective;
+	public fun directives (Ljava/lang/String;)Ljava/util/List;
 	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
 	public fun getArgumentDefinitions ()Ljava/util/List;
+	public fun getDeprecation ()Lio/fluidsonic/graphql/GDirective;
+	public fun getDeprecationReason ()Ljava/lang/String;
 	public fun getDescription ()Ljava/lang/String;
 	public fun getDescriptionNode ()Lio/fluidsonic/graphql/GStringValue;
+	public fun getDirectives ()Ljava/util/List;
 	public final fun getLocationNodes ()Ljava/util/List;
 	public final fun getLocations ()Ljava/util/Set;
 	public fun getName ()Ljava/lang/String;
@@ -142,6 +147,23 @@ public final class io/fluidsonic/graphql/GDirectiveDefinition : io/fluidsonic/gr
 }
 
 public final class io/fluidsonic/graphql/GDirectiveDefinition$Companion {
+}
+
+public final class io/fluidsonic/graphql/GDirectiveExtension : io/fluidsonic/graphql/GTypeSystemExtension, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithName {
+	public static final field Companion Lio/fluidsonic/graphql/GDirectiveExtension$Companion;
+	public fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun directive (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirective;
+	public fun directives (Ljava/lang/String;)Ljava/util/List;
+	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
+	public fun getDirectives ()Ljava/util/List;
+	public fun getName ()Ljava/lang/String;
+	public fun getNameNode ()Lio/fluidsonic/graphql/GName;
+}
+
+public final class io/fluidsonic/graphql/GDirectiveExtension$Companion {
 }
 
 public final class io/fluidsonic/graphql/GDirectiveLocation : java/lang/Enum {
@@ -423,15 +445,17 @@ public final class io/fluidsonic/graphql/GFloatValue : io/fluidsonic/graphql/GVa
 public final class io/fluidsonic/graphql/GFloatValue$Companion {
 }
 
-public final class io/fluidsonic/graphql/GFragmentDefinition : io/fluidsonic/graphql/GExecutableDefinition, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithName, io/fluidsonic/graphql/GNode$WithVariableDefinitions {
+public final class io/fluidsonic/graphql/GFragmentDefinition : io/fluidsonic/graphql/GExecutableDefinition, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithName, io/fluidsonic/graphql/GNode$WithOptionalDescription, io/fluidsonic/graphql/GNode$WithVariableDefinitions {
 	public static final field Companion Lio/fluidsonic/graphql/GFragmentDefinition$Companion;
-	public fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GNamedTypeRef;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun directive (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirective;
 	public fun directives (Ljava/lang/String;)Ljava/util/List;
 	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDescriptionNode ()Lio/fluidsonic/graphql/GStringValue;
 	public fun getDirectives ()Ljava/util/List;
 	public fun getName ()Ljava/lang/String;
 	public fun getNameNode ()Lio/fluidsonic/graphql/GName;
@@ -540,15 +564,15 @@ public final class io/fluidsonic/graphql/GIntType : io/fluidsonic/graphql/GScala
 
 public final class io/fluidsonic/graphql/GIntValue : io/fluidsonic/graphql/GValue {
 	public static final field Companion Lio/fluidsonic/graphql/GIntValue$Companion;
-	public fun <init> (ILio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (ILio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun equals (Ljava/lang/Object;)Z
 	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
 	public fun getKind ()Lio/fluidsonic/graphql/GValue$Kind;
-	public final fun getValue ()I
+	public final fun getValue ()Ljava/lang/String;
 	public fun hashCode ()I
-	public fun unwrap ()Ljava/lang/Integer;
 	public synthetic fun unwrap ()Ljava/lang/Object;
+	public fun unwrap ()Ljava/lang/String;
 }
 
 public final class io/fluidsonic/graphql/GIntValue$Companion {
@@ -557,6 +581,7 @@ public final class io/fluidsonic/graphql/GIntValue$Companion {
 public final class io/fluidsonic/graphql/GIntValueKt {
 	public static final fun GIntValue (B)Lio/fluidsonic/graphql/GIntValue;
 	public static final fun GIntValue (I)Lio/fluidsonic/graphql/GIntValue;
+	public static final fun GIntValue (J)Lio/fluidsonic/graphql/GIntValue;
 	public static final fun GIntValue (S)Lio/fluidsonic/graphql/GIntValue;
 	public static final fun GIntValue-7apg3OU (B)Lio/fluidsonic/graphql/GIntValue;
 	public static final fun GIntValue-xj2QHRw (S)Lio/fluidsonic/graphql/GIntValue;
@@ -1011,15 +1036,17 @@ public final class io/fluidsonic/graphql/GObjectValue : io/fluidsonic/graphql/GV
 public final class io/fluidsonic/graphql/GObjectValue$Companion {
 }
 
-public final class io/fluidsonic/graphql/GOperationDefinition : io/fluidsonic/graphql/GExecutableDefinition, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithOptionalName, io/fluidsonic/graphql/GNode$WithVariableDefinitions {
+public final class io/fluidsonic/graphql/GOperationDefinition : io/fluidsonic/graphql/GExecutableDefinition, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithOptionalDescription, io/fluidsonic/graphql/GNode$WithOptionalName, io/fluidsonic/graphql/GNode$WithVariableDefinitions {
 	public static final field Companion Lio/fluidsonic/graphql/GOperationDefinition$Companion;
-	public fun <init> (Lio/fluidsonic/graphql/GOperationType;Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Lio/fluidsonic/graphql/GOperationType;Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Lio/fluidsonic/graphql/GOperationType;Ljava/lang/String;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Lio/fluidsonic/graphql/GOperationType;Ljava/lang/String;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/fluidsonic/graphql/GOperationType;Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GOperationType;Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/fluidsonic/graphql/GOperationType;Ljava/lang/String;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GOperationType;Ljava/lang/String;Lio/fluidsonic/graphql/GSelectionSet;Ljava/util/List;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun directive (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirective;
 	public fun directives (Ljava/lang/String;)Ljava/util/List;
 	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDescriptionNode ()Lio/fluidsonic/graphql/GStringValue;
 	public fun getDirectives ()Ljava/util/List;
 	public fun getName ()Ljava/lang/String;
 	public fun getNameNode ()Lio/fluidsonic/graphql/GName;
@@ -1201,6 +1228,82 @@ public final class io/fluidsonic/graphql/GSchema$Companion {
 	public static synthetic fun parse$default (Lio/fluidsonic/graphql/GSchema$Companion;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GResult;
 }
 
+public abstract class io/fluidsonic/graphql/GSchemaCoordinate {
+	public static final field Companion Lio/fluidsonic/graphql/GSchemaCoordinate$Companion;
+	public abstract fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$ArgumentCoordinate : io/fluidsonic/graphql/GSchemaCoordinate {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lio/fluidsonic/graphql/GSchemaCoordinate$ArgumentCoordinate;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaCoordinate$ArgumentCoordinate;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaCoordinate$ArgumentCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgumentName ()Ljava/lang/String;
+	public final fun getFieldName ()Ljava/lang/String;
+	public final fun getTypeName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$Companion {
+	public final fun parse (Ljava/lang/String;)Lio/fluidsonic/graphql/GResult;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$DirectiveArgumentCoordinate : io/fluidsonic/graphql/GSchemaCoordinate {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveArgumentCoordinate;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveArgumentCoordinate;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveArgumentCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgumentName ()Ljava/lang/String;
+	public final fun getDirectiveName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$DirectiveCoordinate : io/fluidsonic/graphql/GSchemaCoordinate {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveCoordinate;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveCoordinate;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaCoordinate$DirectiveCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDirectiveName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$MemberCoordinate : io/fluidsonic/graphql/GSchemaCoordinate {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lio/fluidsonic/graphql/GSchemaCoordinate$MemberCoordinate;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaCoordinate$MemberCoordinate;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaCoordinate$MemberCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMemberName ()Ljava/lang/String;
+	public final fun getTypeName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinate$TypeCoordinate : io/fluidsonic/graphql/GSchemaCoordinate {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Lio/fluidsonic/graphql/GSchemaCoordinate$TypeCoordinate;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaCoordinate$TypeCoordinate;Ljava/lang/String;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaCoordinate$TypeCoordinate;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getTypeName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaCoordinateResolutionKt {
+	public static final fun resolve (Lio/fluidsonic/graphql/GSchema;Lio/fluidsonic/graphql/GSchemaCoordinate;)Lio/fluidsonic/graphql/GSchemaElement;
+}
+
 public final class io/fluidsonic/graphql/GSchemaDefinition : io/fluidsonic/graphql/GTypeSystemDefinition, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithOperationTypeDefinitions, io/fluidsonic/graphql/GNode$WithOptionalDescription {
 	public static final field Companion Lio/fluidsonic/graphql/GSchemaDefinition$Companion;
 	public fun <init> (Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
@@ -1218,6 +1321,86 @@ public final class io/fluidsonic/graphql/GSchemaDefinition : io/fluidsonic/graph
 }
 
 public final class io/fluidsonic/graphql/GSchemaDefinition$Companion {
+}
+
+public abstract class io/fluidsonic/graphql/GSchemaElement {
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$Directive : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GDirectiveDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GDirectiveDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GDirectiveDefinition;)Lio/fluidsonic/graphql/GSchemaElement$Directive;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$Directive;Lio/fluidsonic/graphql/GDirectiveDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$Directive;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDirective ()Lio/fluidsonic/graphql/GDirectiveDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$DirectiveArgument : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;)Lio/fluidsonic/graphql/GSchemaElement$DirectiveArgument;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$DirectiveArgument;Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$DirectiveArgument;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgument ()Lio/fluidsonic/graphql/GDirectiveArgumentDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$EnumValue : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GEnumValueDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GEnumValueDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GEnumValueDefinition;)Lio/fluidsonic/graphql/GSchemaElement$EnumValue;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$EnumValue;Lio/fluidsonic/graphql/GEnumValueDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$EnumValue;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getEnumValue ()Lio/fluidsonic/graphql/GEnumValueDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$Field : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GFieldDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GFieldDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GFieldDefinition;)Lio/fluidsonic/graphql/GSchemaElement$Field;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$Field;Lio/fluidsonic/graphql/GFieldDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$Field;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getField ()Lio/fluidsonic/graphql/GFieldDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$FieldArgument : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GFieldArgumentDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GFieldArgumentDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GFieldArgumentDefinition;)Lio/fluidsonic/graphql/GSchemaElement$FieldArgument;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$FieldArgument;Lio/fluidsonic/graphql/GFieldArgumentDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$FieldArgument;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArgument ()Lio/fluidsonic/graphql/GFieldArgumentDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$InputField : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GInputObjectArgumentDefinition;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GInputObjectArgumentDefinition;
+	public final fun copy (Lio/fluidsonic/graphql/GInputObjectArgumentDefinition;)Lio/fluidsonic/graphql/GSchemaElement$InputField;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$InputField;Lio/fluidsonic/graphql/GInputObjectArgumentDefinition;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$InputField;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getInputField ()Lio/fluidsonic/graphql/GInputObjectArgumentDefinition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class io/fluidsonic/graphql/GSchemaElement$Type : io/fluidsonic/graphql/GSchemaElement {
+	public fun <init> (Lio/fluidsonic/graphql/GNamedType;)V
+	public final fun component1 ()Lio/fluidsonic/graphql/GNamedType;
+	public final fun copy (Lio/fluidsonic/graphql/GNamedType;)Lio/fluidsonic/graphql/GSchemaElement$Type;
+	public static synthetic fun copy$default (Lio/fluidsonic/graphql/GSchemaElement$Type;Lio/fluidsonic/graphql/GNamedType;ILjava/lang/Object;)Lio/fluidsonic/graphql/GSchemaElement$Type;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getType ()Lio/fluidsonic/graphql/GNamedType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class io/fluidsonic/graphql/GSchemaExtension : io/fluidsonic/graphql/GTypeSystemExtension, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithOperationTypeDefinitions {
@@ -1431,16 +1614,18 @@ public final class io/fluidsonic/graphql/GValue$Kind : java/lang/Enum {
 public final class io/fluidsonic/graphql/GValue$Kind$Companion {
 }
 
-public final class io/fluidsonic/graphql/GVariableDefinition : io/fluidsonic/graphql/GNode, io/fluidsonic/graphql/GNode$WithDefaultValue, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithName {
+public final class io/fluidsonic/graphql/GVariableDefinition : io/fluidsonic/graphql/GNode, io/fluidsonic/graphql/GNode$WithDefaultValue, io/fluidsonic/graphql/GNode$WithDirectives, io/fluidsonic/graphql/GNode$WithName, io/fluidsonic/graphql/GNode$WithOptionalDescription {
 	public static final field Companion Lio/fluidsonic/graphql/GVariableDefinition$Companion;
-	public fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
-	public synthetic fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Lio/fluidsonic/graphql/GName;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Lio/fluidsonic/graphql/GStringValue;Lio/fluidsonic/graphql/GDocumentPosition;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;)V
+	public synthetic fun <init> (Ljava/lang/String;Lio/fluidsonic/graphql/GTypeRef;Lio/fluidsonic/graphql/GValue;Ljava/util/List;Ljava/lang/String;Lio/fluidsonic/graphql/GNodeExtensionSet;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun directive (Ljava/lang/String;)Lio/fluidsonic/graphql/GDirective;
 	public fun directives (Ljava/lang/String;)Ljava/util/List;
 	public fun equalsNode (Lio/fluidsonic/graphql/GNode;Z)Z
 	public fun getDefaultValue ()Lio/fluidsonic/graphql/GValue;
+	public fun getDescription ()Ljava/lang/String;
+	public fun getDescriptionNode ()Lio/fluidsonic/graphql/GStringValue;
 	public fun getDirectives ()Ljava/util/List;
 	public fun getName ()Ljava/lang/String;
 	public fun getNameNode ()Lio/fluidsonic/graphql/GName;

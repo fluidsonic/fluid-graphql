@@ -19,7 +19,10 @@
  *   - The input direction is deliberately stricter than the output direction, mirroring graphql-js: a
  *     `Boolean` and a numeric `String` are rejected for `Int` and `Float`, a number is rejected for
  *     `Boolean` and `String`. `OutputCoercionMatrixTests` accepts all of those.
- *   - `Int` and `ID` accept an integral `Double`; a fractional or non-finite one is rejected.
+ *   - `Int` accepts an integral `Double`; a fractional or non-finite one is rejected.
+ *   - `ID` rejects every `Float` and `Double` on the INPUT direction, integral ones included: §3.5.5 names `4.0` as a
+ *     MUST-error. The OUTPUT direction stays lenient about an integral one, because sec-ID.Result-Coercion only says
+ *     "should coerce as appropriate" — see `OutputCoercionMatrixTests`, whose `"ID <- Double 1.0"` cell is unaffected.
  *   - Non-finite `Double`s are rejected by every built-in scalar.
  *   - A `Boolean` input value produces the generic "Value is not valid …" wording, because
  *     `makeInvalidValueError` has no `is Boolean` arm; every other Kotlin type is named.
@@ -147,6 +150,7 @@ private fun notInRange(value: String) = "Int cannot represent non 32-bit signed 
 
 private fun notString(value: String) = "String cannot represent a non string value: $value"
 
+// https://spec.graphql.org/draft/#sec-Boolean.Input-Coercion
 private val expectedBooleanCells = mapOf(
 	"Boolean <- Boolean true" to "Boolean:true",
 	"Boolean <- Boolean false" to "Boolean:false",
@@ -175,6 +179,7 @@ private val expectedBooleanCells = mapOf(
 	"Boolean <- String 'RED'" to variableError("String value", "Boolean", notBoolean("\"RED\"")),
 )
 
+// https://spec.graphql.org/draft/#sec-Float.Input-Coercion
 private val expectedFloatCells = mapOf(
 	// "Value" rather than "Boolean value": `makeInvalidValueError` never names Boolean.
 	"Float <- Boolean true" to variableError("Value", "Float", notNumeric("true")),
@@ -205,6 +210,7 @@ private val expectedFloatCells = mapOf(
 	"Float <- String 'RED'" to variableError("String value", "Float", notNumeric("\"RED\"")),
 )
 
+// https://spec.graphql.org/draft/#sec-ID.Input-Coercion
 private val expectedIdCells = mapOf(
 	"ID <- Boolean true" to variableError("Value", "ID", notId("true")),
 	"ID <- Boolean false" to variableError("Value", "ID", notId("false")),
@@ -216,7 +222,9 @@ private val expectedIdCells = mapOf(
 	"ID <- Long Long.MAX_VALUE" to "String:9223372036854775807",
 	"ID <- Float 1.5f" to variableError("Float value", "ID", notId("1.5")),
 	"ID <- Double 1.5" to variableError("Double value", "ID", notId("1.5")),
-	"ID <- Double 1.0" to "String:1",
+	// §3.5.5: "when a Float is provided, such as 4.0, an ID must raise a request error" — integral or not.
+	// https://spec.graphql.org/draft/#sec-ID.Input-Coercion
+	"ID <- Double 1.0" to variableError("Double value", "ID", notId("1.0")),
 	"ID <- Double NaN" to variableError("Double value", "ID", notId("NaN")),
 	"ID <- Double POSITIVE_INFINITY" to variableError("Double value", "ID", notId("Infinity")),
 	"ID <- Double NEGATIVE_INFINITY" to variableError("Double value", "ID", notId("-Infinity")),
@@ -233,6 +241,7 @@ private val expectedIdCells = mapOf(
 	"ID <- String 'RED'" to "String:RED",
 )
 
+// https://spec.graphql.org/draft/#sec-Int.Input-Coercion
 private val expectedIntCells = mapOf(
 	"Int <- Boolean true" to variableError("Value", "Int", notInteger("true")),
 	"Int <- Boolean false" to variableError("Value", "Int", notInteger("false")),
@@ -262,6 +271,7 @@ private val expectedIntCells = mapOf(
 	"Int <- String 'RED'" to variableError("String value", "Int", notInteger("\"RED\"")),
 )
 
+// https://spec.graphql.org/draft/#sec-String.Input-Coercion
 private val expectedStringCells = mapOf(
 	"String <- Boolean true" to variableError("Value", "String", notString("true")),
 	"String <- Boolean false" to variableError("Value", "String", notString("false")),
@@ -292,7 +302,10 @@ private val expectedStringCells = mapOf(
 
 /**
  * Unlike output coercion, the variable path DOES validate enum values: only a String naming one of the
- * enum's values is accepted.
+ * enum's values is accepted — §3.9.2's "a variable's transport serialization of an enum input value is a string",
+ * turned into the same-named enum value and nothing else.
+ *
+ * https://spec.graphql.org/draft/#sec-Enums.Input-Coercion
  */
 private val expectedEnumCells = mapOf(
 	"Color <- Boolean true" to enumVariableError("Value"),

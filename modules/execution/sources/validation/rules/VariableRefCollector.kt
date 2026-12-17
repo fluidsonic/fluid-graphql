@@ -21,6 +21,9 @@ package io.fluidsonic.graphql
  * definition's own directive argument can name a variable, because both are constant positions the parser rejects a
  * `$` in.
  */
+// The spread-following work list below is the mechanism behind the transitive clause: a variable used by a fragment
+// is attributed to every operation that reaches that fragment, however deeply.
+// https://spec.graphql.org/draft/#sec-Language.Variables.Variable-Use-Within-Fragments
 internal fun collectVariableRefs(operation: GOperationDefinition, document: GDocument): List<Pair<String, GVariableRef>> {
 	val result = mutableListOf<Pair<String, GVariableRef>>()
 
@@ -79,7 +82,7 @@ private fun collectOwnVariableRefs(directives: List<GDirective>, selectionSet: G
  * order the variable references of those fragments are reported in — which is why it is reproduced rather than replaced
  * with something tidier.
  */
-private fun collectReferencedFragments(operation: GOperationDefinition, document: GDocument): List<GFragmentDefinition> {
+internal fun collectReferencedFragments(operation: GOperationDefinition, document: GDocument): List<GFragmentDefinition> {
 	val fragments = mutableListOf<GFragmentDefinition>()
 	val visitedNames = mutableSetOf<String>()
 	val pending = ArrayDeque<GSelectionSet>()

@@ -2,7 +2,11 @@ package io.fluidsonic.graphql
 
 // The introspection object type shells. Field order is the order in which introspection reports them, so it
 // is part of the observable output and must stay as written.
-// https://spec.graphql.org/draft/#sec-Schema-Introspection
+// Every one of the six object types declares a nullable `description: String`, which is First Class Documentation's
+// own requirement.
+// https://spec.graphql.org/draft/#sec-Schema-Introspection.Schema-Introspection-Schema
+// https://spec.graphql.org/draft/#sec-Schema-Introspection.First-Class-Documentation
+// https://spec.graphql.org/draft/#sec-Appendix-Type-System-Definitions
 
 private val directiveRef = GTypeRef("__Directive")
 private val directiveLocationRef = GTypeRef("__DirectiveLocation")
@@ -74,7 +78,7 @@ internal fun typeType(): GObjectType = GObjectType(
 	description = "The fundamental unit of any GraphQL Schema is the type. " +
 		"There are many kinds of types in GraphQL as represented by the `__TypeKind` enum.\n\n" +
 		"Depending on the kind of a type, certain fields describe information about that type. " +
-		"Scalar types provide no information beyond a name and description, while Enum types provide their values. " +
+		"Scalar types provide no information beyond a name, description and optional `specifiedByURL`, while Enum types provide their values. " +
 		"Object and Interface types provide the fields they describe. " +
 		"Abstract types, Union and Interface, provide the Object types possible at runtime. " +
 		"List and NonNull types compose other types.",
@@ -83,7 +87,6 @@ internal fun typeType(): GObjectType = GObjectType(
 		GFieldDefinition(name = "name", type = GStringTypeRef),
 		GFieldDefinition(name = "description", type = GStringTypeRef),
 		GFieldDefinition(name = "specifiedByURL", type = GStringTypeRef),
-		GFieldDefinition(name = "isOneOf", type = GBooleanTypeRef),
 		GFieldDefinition(
 			name = "fields",
 			type = listOfNonNull(fieldRef),
@@ -102,10 +105,12 @@ internal fun typeType(): GObjectType = GObjectType(
 			argumentDefinitions = listOf(includeDeprecatedArgument()),
 		),
 		GFieldDefinition(name = "ofType", type = typeRef),
+		GFieldDefinition(name = "isOneOf", type = GBooleanTypeRef),
 	),
 )
 
 /** Creates a fresh `__Field` shell. */
+// https://spec.graphql.org/draft/#sec-The-__Field-Type
 internal fun fieldType(): GObjectType = GObjectType(
 	name = "__Field",
 	description = "Object and Interface types are described by a list of Fields, each of which has a name, potentially a list of arguments, " +
@@ -125,6 +130,7 @@ internal fun fieldType(): GObjectType = GObjectType(
 )
 
 /** Creates a fresh `__InputValue` shell. */
+// https://spec.graphql.org/draft/#sec-The-__InputValue-Type
 internal fun inputValueType(): GObjectType = GObjectType(
 	name = "__InputValue",
 	description = "Arguments provided to Fields or Directives and the input fields of an InputObject are represented as Input Values which describe their " +
@@ -144,6 +150,7 @@ internal fun inputValueType(): GObjectType = GObjectType(
 )
 
 /** Creates a fresh `__EnumValue` shell. */
+// https://spec.graphql.org/draft/#sec-The-__EnumValue-Type
 internal fun enumValueType(): GObjectType = GObjectType(
 	name = "__EnumValue",
 	description = "One possible value for a given Enum. Enum values are unique values, not a placeholder for a string or numeric value. " +
@@ -172,5 +179,10 @@ internal fun directiveType(): GObjectType = GObjectType(
 			type = listOfNonNull(inputValueRef).nonNullableRef,
 			argumentDefinitions = listOf(includeDeprecatedArgument()),
 		),
+		// A directive definition may carry `@deprecated`, so `__Directive` reports it the way `__Field`,
+		// `__InputValue` and `__EnumValue` do.
+		// https://spec.graphql.org/draft/#sec-The-__Directive-Type
+		GFieldDefinition(name = "isDeprecated", type = GBooleanTypeRef.nonNullableRef),
+		GFieldDefinition(name = "deprecationReason", type = GStringTypeRef),
 	),
 )

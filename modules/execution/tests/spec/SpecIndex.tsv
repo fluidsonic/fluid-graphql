@@ -1,0 +1,516 @@
+# The element index of the GraphQL specification Working Draft. Generated — see SpecIndex.md.
+#
+# source        https://spec.graphql.org/draft/
+# revision      graphql/graphql-spec@bf95fc4e578966fad74ef0909445e12bcd806b06 (2026-06-04)
+# fetched       2026-08-02
+# elements      508 total, 454 in scope, 54 excluded
+#
+# kind	anchor	chapter	secid	title	exclusion-reason
+section	sec-Introduction	intro		Introduction	no-behaviour: prose with nothing for an implementation to do (specification preamble)
+section	sec-Overview	1	1	Overview	no-behaviour: prose with nothing for an implementation to do (§1 Overview)
+section	sec-Language	2	2	Language	
+section	sec-Language.Lexical-Analysis-Syntactic-Parse	2		Lexical Analysis & Syntactic Parse	
+section	sec-Language.Source-Text	2	2.1	Source Text	
+section	sec-White-Space	2	2.1.1	White Space	
+section	sec-Line-Terminators	2	2.1.2	Line Terminators	
+section	sec-Comments	2	2.1.3	Comments	
+section	sec-Insignificant-Commas	2	2.1.4	Insignificant Commas	
+section	sec-Language.Source-Text.Lexical-Tokens	2	2.1.5	Lexical Tokens	
+section	sec-Language.Source-Text.Ignored-Tokens	2	2.1.6	Ignored Tokens	
+section	sec-Language.Source-Text.Ignored-Tokens.Byte-Order-Mark	2		Byte Order Mark	
+section	sec-Punctuators	2	2.1.7	Punctuators	
+section	sec-Names	2	2.1.8	Names	
+section	sec-Names.Reserved-Names	2		Reserved Names	
+section	sec-Descriptions	2	2.2	Descriptions	
+section	sec-Document	2	2.3	Document	
+section	sec-Language.Operations	2	2.4	Operations	
+section	sec-Language.Operations.Query-Shorthand	2		Query Shorthand	
+section	sec-Selection-Sets	2	2.5	Selection Sets	
+section	sec-Language.Fields	2	2.6	Fields	
+section	sec-Language.Arguments	2	2.7	Arguments	
+section	sec-Language.Arguments.Arguments-Are-Unordered	2		Arguments Are Unordered	
+section	sec-Field-Alias	2	2.8	Field Alias	
+section	sec-Language.Fragments	2	2.9	Fragments	
+section	sec-Type-Conditions	2	2.9.1	Type Conditions	
+section	sec-Inline-Fragments	2	2.9.2	Inline Fragments	
+section	sec-Input-Values	2	2.10	Input Values	
+section	sec-Int-Value	2	2.10.1	Int Value	
+section	sec-Float-Value	2	2.10.2	Float Value	
+section	sec-Boolean-Value	2	2.10.3	Boolean Value	
+section	sec-String-Value	2	2.10.4	String Value	
+section	sec-String-Value.Escape-Sequences	2		Escape Sequences	
+section	sec-String-Value.Block-Strings	2		Block Strings	
+section	sec-String-Value.Static-Semantics	2		Static Semantics	
+section	sec-Null-Value	2	2.10.5	Null Value	
+section	sec-Enum-Value	2	2.10.6	Enum Value	
+section	sec-List-Value	2	2.10.7	List Value	
+section	sec-List-Value.Semantics	2		Semantics	
+section	sec-Input-Object-Values	2	2.10.8	Input Object Values	
+section	sec-Input-Object-Values.Input-Object-Fields-Are-Unordered	2		Input Object Fields Are Unordered	
+section	sec-Input-Object-Values.Semantics	2		Semantics	
+section	sec-Language.Variables	2	2.11	Variables	
+section	sec-Language.Variables.Variable-Use-Within-Fragments	2		Variable Use Within Fragments	
+section	sec-Type-References	2	2.12	Type References	
+section	sec-Type-References.Semantics	2		Semantics	
+section	sec-Language.Directives	2	2.13	Directives	
+section	sec-Language.Directives.Directive-Order-Is-Significant	2		Directive Order Is Significant	
+section	sec-Schema-Coordinates	2	2.14	Schema Coordinates	
+section	sec-Schema-Coordinates.Parsing-a-Schema-Coordinate	2		Parsing a Schema Coordinate	
+section	sec-Schema-Coordinates.Resolving-a-Schema-Coordinate	2		Resolving a Schema Coordinate	
+section	sec-Schema-Coordinates.Examples	2		Examples	
+section	sec-Type-System	3	3	Type System	
+section	sec-Type-System-Extensions	3	3.1	Type System Extensions	
+section	sec-Type-System-Descriptions	3	3.2	Type System Descriptions	
+section	sec-Schema	3	3.3	Schema	
+section	sec-Root-Operation-Types	3	3.3.1	Root Operation Types	
+section	sec-Root-Operation-Types.Default-Root-Operation-Type-Names	3		Default Root Operation Type Names	
+section	sec-Schema-Extension	3	3.3.2	Schema Extension	
+section	sec-Schema-Extension.Schema-Validation	3		Schema Validation	
+section	sec-Types	3	3.4	Types	
+section	sec-Wrapping-Types	3	3.4.1	Wrapping Types	
+section	sec-Input-and-Output-Types	3	3.4.2	Input and Output Types	
+section	sec-Type-Extensions	3	3.4.3	Type Extensions	
+section	sec-Scalars	3	3.5	Scalars	
+section	sec-Scalars.Built-in-Scalars	3		Built-in Scalars	
+section	sec-Scalars.Custom-Scalars	3		Custom Scalars	
+section	sec-Scalars.Result-Coercion-and-Serialization	3		Result Coercion and Serialization	
+section	sec-Scalars.Input-Coercion	3		Input Coercion	
+section	sec-Int	3	3.5.1	Int	
+section	sec-Int.Result-Coercion	3		Result Coercion	
+section	sec-Int.Input-Coercion	3		Input Coercion	
+section	sec-Float	3	3.5.2	Float	
+section	sec-Float.Result-Coercion	3		Result Coercion	
+section	sec-Float.Input-Coercion	3		Input Coercion	
+section	sec-String	3	3.5.3	String	
+section	sec-String.Result-Coercion	3		Result Coercion	
+section	sec-String.Input-Coercion	3		Input Coercion	
+section	sec-Boolean	3	3.5.4	Boolean	
+section	sec-Boolean.Result-Coercion	3		Result Coercion	
+section	sec-Boolean.Input-Coercion	3		Input Coercion	
+section	sec-ID	3	3.5.5	ID	
+section	sec-ID.Result-Coercion	3		Result Coercion	
+section	sec-ID.Input-Coercion	3		Input Coercion	
+section	sec-Scalar-Extensions	3	3.5.6	Scalar Extensions	
+section	sec-Scalar-Extensions.Type-Validation	3		Type Validation	
+section	sec-Objects	3	3.6	Objects	
+section	sec-Objects.Field-Ordering	3		Field Ordering	
+section	sec-Objects.Result-Coercion	3		Result Coercion	
+section	sec-Objects.Input-Coercion	3		Input Coercion	
+section	sec-Objects.Type-Validation	3		Type Validation	
+section	sec-Field-Arguments	3	3.6.1	Field Arguments	
+section	sec-Field-Deprecation	3	3.6.2	Field Deprecation	
+section	sec-Object-Extensions	3	3.6.3	Object Extensions	
+section	sec-Object-Extensions.Type-Validation	3		Type Validation	
+section	sec-Interfaces	3	3.7	Interfaces	
+section	sec-Interfaces.Interfaces-Implementing-Interfaces	3		Interfaces Implementing Interfaces	
+section	sec-Interfaces.Result-Coercion	3		Result Coercion	
+section	sec-Interfaces.Input-Coercion	3		Input Coercion	
+section	sec-Interfaces.Type-Validation	3		Type Validation	
+section	sec-Interface-Extensions	3	3.7.1	Interface Extensions	
+section	sec-Interface-Extensions.Type-Validation	3		Type Validation	
+section	sec-Unions	3	3.8	Unions	
+section	sec-Unions.Result-Coercion	3		Result Coercion	
+section	sec-Unions.Input-Coercion	3		Input Coercion	
+section	sec-Unions.Type-Validation	3		Type Validation	
+section	sec-Union-Extensions	3	3.8.1	Union Extensions	
+section	sec-Union-Extensions.Type-Validation	3		Type Validation	
+section	sec-Enums	3	3.9	Enums	
+section	sec-Enums.Result-Coercion	3		Result Coercion	
+section	sec-Enums.Input-Coercion	3		Input Coercion	
+section	sec-Enums.Type-Validation	3		Type Validation	
+section	sec-Enum-Extensions	3	3.9.1	Enum Extensions	
+section	sec-Enum-Extensions.Type-Validation	3		Type Validation	
+section	sec-Input-Objects	3	3.10	Input Objects	
+section	sec-Input-Objects.Circular-References	3		Circular References	
+section	sec-Input-Objects.Result-Coercion	3		Result Coercion	
+section	sec-Input-Objects.Input-Coercion	3		Input Coercion	
+section	sec-Input-Objects.Type-Validation	3		Type Validation	
+section	sec-OneOf-Input-Objects	3	3.10.1	OneOf Input Objects	
+section	sec-OneOf-Input-Objects.Input-Coercion	3		Input Coercion	
+section	sec-Input-Object-Extensions	3	3.10.2	Input Object Extensions	
+section	sec-Input-Object-Extensions.Type-Validation	3		Type Validation	
+section	sec-List	3	3.11	List	
+section	sec-List.Result-Coercion	3		Result Coercion	
+section	sec-List.Input-Coercion	3		Input Coercion	
+section	sec-Non-Null	3	3.12	Non-Null	
+section	sec-Non-Null.Nullable-vs-Optional	3		Nullable vs. Optional	
+section	sec-Non-Null.Result-Coercion	3		Result Coercion	
+section	sec-Non-Null.Input-Coercion	3		Input Coercion	
+section	sec-Non-Null.Type-Validation	3		Type Validation	
+section	sec-Combining-List-and-Non-Null	3	3.12.1	Combining List and Non-Null	
+section	sec-Type-System.Directives	3	3.13	Directives	
+section	sec-Type-System.Directives.Built-in-Directives	3		Built-in Directives	
+section	sec-Type-System.Directives.Custom-Directives	3		Custom Directives	
+section	sec-Type-System.Directives.Type-Validation	3		Type Validation	
+section	sec--skip	3	3.13.1	@skip	
+section	sec--include	3	3.13.2	@include	
+section	sec--deprecated	3	3.13.3	@deprecated	
+section	sec--specifiedBy	3	3.13.4	@specifiedBy	
+section	sec--oneOf	3	3.13.5	@oneOf	
+section	sec-Directive-Extensions	3	3.13.6	Directive Extensions	
+section	sec-Directive-Extensions.Type-Validation	3		Type Validation	
+section	sec-Introspection	4	4	Introspection	
+section	sec-Introspection.Reserved-Names	4		Reserved Names	
+section	sec-Type-Name-Introspection	4	4.1	Type Name Introspection	
+section	sec-Schema-Introspection	4	4.2	Schema Introspection	
+section	sec-Schema-Introspection.First-Class-Documentation	4		First Class Documentation	
+section	sec-Schema-Introspection.Deprecation	4		Deprecation	
+section	sec-Schema-Introspection.Stable-Ordering	4		Stable Ordering	
+section	sec-Schema-Introspection.Schema-Introspection-Schema	4		Schema Introspection Schema	
+section	sec-The-__Schema-Type	4	4.2.1	The __Schema Type	
+section	sec-The-__Type-Type	4	4.2.2	The __Type Type	
+section	sec-The-__Type-Type.Scalar	4		Scalar	
+section	sec-The-__Type-Type.Object	4		Object	
+section	sec-The-__Type-Type.Union	4		Union	
+section	sec-The-__Type-Type.Interface	4		Interface	
+section	sec-The-__Type-Type.Enum	4		Enum	
+section	sec-The-__Type-Type.Input-Object	4		Input Object	
+section	sec-The-__Type-Type.List	4		List	
+section	sec-The-__Type-Type.Non-Null	4		Non-Null	
+section	sec-The-__Field-Type	4	4.2.3	The __Field Type	
+section	sec-The-__InputValue-Type	4	4.2.4	The __InputValue Type	
+section	sec-The-__EnumValue-Type	4	4.2.5	The __EnumValue Type	
+section	sec-The-__Directive-Type	4	4.2.6	The __Directive Type	
+section	sec-Validation	5	5	Validation	
+section	sec-Validation.Type-System-Evolution	5		Type System Evolution	
+section	sec-Validation.Examples	5		Examples	
+section	sec-Documents	5	5.1	Documents	
+section	sec-Executable-Definitions	5	5.1.1	Executable Definitions	
+section	sec-Executable-Definitions.Formal-Specification	5		Formal Specification	
+section	sec-Executable-Definitions.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Operations	5	5.2	Operations	
+section	sec-All-Operation-Definitions	5	5.2.1	All Operation Definitions	
+section	sec-Operation-Type-Existence	5	5.2.1.1	Operation Type Existence	
+section	sec-Operation-Type-Existence.Formal-Specification	5		Formal Specification	
+section	sec-Operation-Type-Existence.Explanatory-Text	5		Explanatory Text	
+section	sec-Named-Operation-Definitions	5	5.2.2	Named Operation Definitions	
+section	sec-Operation-Name-Uniqueness	5	5.2.2.1	Operation Name Uniqueness	
+section	sec-Operation-Name-Uniqueness.Formal-Specification	5		Formal Specification	
+section	sec-Operation-Name-Uniqueness.Explanatory-Text	5		Explanatory Text	
+section	sec-Anonymous-Operation-Definitions	5	5.2.3	Anonymous Operation Definitions	
+section	sec-Lone-Anonymous-Operation	5	5.2.3.1	Lone Anonymous Operation	
+section	sec-Lone-Anonymous-Operation.Formal-Specification	5		Formal Specification	
+section	sec-Lone-Anonymous-Operation.Explanatory-Text	5		Explanatory Text	
+section	sec-Subscription-Operation-Definitions	5	5.2.4	Subscription Operation Definitions	
+section	sec-Single-Root-Field	5	5.2.4.1	Single Root Field	
+section	sec-Single-Root-Field.Formal-Specification	5		Formal Specification	
+section	sec-Single-Root-Field.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Fields	5	5.3	Fields	
+section	sec-Field-Selections	5	5.3.1	Field Selections	
+section	sec-Field-Selections.Formal-Specification	5		Formal Specification	
+section	sec-Field-Selections.Explanatory-Text	5		Explanatory Text	
+section	sec-Field-Selection-Merging	5	5.3.2	Field Selection Merging	
+section	sec-Field-Selection-Merging.Formal-Specification	5		Formal Specification	
+section	sec-Field-Selection-Merging.Explanatory-Text	5		Explanatory Text	
+section	sec-Leaf-Field-Selections	5	5.3.3	Leaf Field Selections	
+section	sec-Leaf-Field-Selections.Formal-Specification	5		Formal Specification	
+section	sec-Leaf-Field-Selections.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Arguments	5	5.4	Arguments	
+section	sec-Argument-Names	5	5.4.1	Argument Names	
+section	sec-Argument-Names.Formal-Specification	5		Formal Specification	
+section	sec-Argument-Names.Explanatory-Text	5		Explanatory Text	
+section	sec-Argument-Uniqueness	5	5.4.2	Argument Uniqueness	
+section	sec-Argument-Uniqueness.Formal-Specification	5		Formal Specification	
+section	sec-Required-Arguments	5	5.4.3	Required Arguments	
+section	sec-Required-Arguments.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Fragments	5	5.5	Fragments	
+section	sec-Fragment-Declarations	5	5.5.1	Fragment Declarations	
+section	sec-Fragment-Name-Uniqueness	5	5.5.1.1	Fragment Name Uniqueness	
+section	sec-Fragment-Name-Uniqueness.Formal-Specification	5		Formal Specification	
+section	sec-Fragment-Name-Uniqueness.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragment-Spread-Type-Existence	5	5.5.1.2	Fragment Spread Type Existence	
+section	sec-Fragment-Spread-Type-Existence.Formal-Specification	5		Formal Specification	
+section	sec-Fragment-Spread-Type-Existence.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragments-on-Object-Interface-or-Union-Types	5	5.5.1.3	Fragments on Object, Interface or Union Types	
+section	sec-Fragments-on-Object-Interface-or-Union-Types.Formal-Specification	5		Formal Specification	
+section	sec-Fragments-on-Object-Interface-or-Union-Types.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragments-Must-Be-Used	5	5.5.1.4	Fragments Must Be Used	
+section	sec-Fragments-Must-Be-Used.Formal-Specification	5		Formal Specification	
+section	sec-Fragments-Must-Be-Used.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragment-Spreads	5	5.5.2	Fragment Spreads	
+section	sec-Fragment-Spread-Target-Defined	5	5.5.2.1	Fragment Spread Target Defined	
+section	sec-Fragment-Spread-Target-Defined.Formal-Specification	5		Formal Specification	
+section	sec-Fragment-Spread-Target-Defined.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragment-Spreads-Must-Not-Form-Cycles	5	5.5.2.2	Fragment Spreads Must Not Form Cycles	
+section	sec-Fragment-Spreads-Must-Not-Form-Cycles.Formal-Specification	5		Formal Specification	
+section	sec-Fragment-Spreads-Must-Not-Form-Cycles.Explanatory-Text	5		Explanatory Text	
+section	sec-Fragment-Spread-Is-Possible	5	5.5.2.3	Fragment Spread Is Possible	
+section	sec-Fragment-Spread-Is-Possible.Formal-Specification	5		Formal Specification	
+section	sec-Fragment-Spread-Is-Possible.Explanatory-Text	5		Explanatory Text	
+section	sec-Object-Spreads-in-Object-Scope	5	5.5.2.3.1	Object Spreads in Object Scope	
+section	sec-Abstract-Spreads-in-Object-Scope	5	5.5.2.3.2	Abstract Spreads in Object Scope	
+section	sec-Object-Spreads-in-Abstract-Scope	5	5.5.2.3.3	Object Spreads in Abstract Scope	
+section	sec-Abstract-Spreads-in-Abstract-Scope	5	5.5.2.3.4	Abstract Spreads in Abstract Scope	
+section	sec-Abstract-Spreads-in-Abstract-Scope.Interface-Spreads-in-Implemented-Interface-Scope	5		Interface Spreads in Implemented Interface Scope	
+section	sec-Values	5	5.6	Values	
+section	sec-Values-of-Correct-Type	5	5.6.1	Values of Correct Type	
+section	sec-Values-of-Correct-Type.Formal-Specification	5		Formal Specification	
+section	sec-Values-of-Correct-Type.Explanatory-Text	5		Explanatory Text	
+section	sec-Input-Object-Field-Names	5	5.6.2	Input Object Field Names	
+section	sec-Input-Object-Field-Names.Formal-Specification	5		Formal Specification	
+section	sec-Input-Object-Field-Names.Explanatory-Text	5		Explanatory Text	
+section	sec-Input-Object-Field-Uniqueness	5	5.6.3	Input Object Field Uniqueness	
+section	sec-Input-Object-Field-Uniqueness.Formal-Specification	5		Formal Specification	
+section	sec-Input-Object-Field-Uniqueness.Explanatory-Text	5		Explanatory Text	
+section	sec-Input-Object-Required-Fields	5	5.6.4	Input Object Required Fields	
+section	sec-Input-Object-Required-Fields.Formal-Specification	5		Formal Specification	
+section	sec-Input-Object-Required-Fields.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Directives	5	5.7	Directives	
+section	sec-Directives-Are-Defined	5	5.7.1	Directives Are Defined	
+section	sec-Directives-Are-Defined.Formal-Specification	5		Formal Specification	
+section	sec-Directives-Are-Defined.Explanatory-Text	5		Explanatory Text	
+section	sec-Directives-Are-in-Valid-Locations	5	5.7.2	Directives Are in Valid Locations	
+section	sec-Directives-Are-in-Valid-Locations.Formal-Specification	5		Formal Specification	
+section	sec-Directives-Are-in-Valid-Locations.Explanatory-Text	5		Explanatory Text	
+section	sec-Directives-Are-Unique-per-Location	5	5.7.3	Directives Are Unique per Location	
+section	sec-Directives-Are-Unique-per-Location.Formal-Specification	5		Formal Specification	
+section	sec-Directives-Are-Unique-per-Location.Explanatory-Text	5		Explanatory Text	
+section	sec-Validation.Variables	5	5.8	Variables	
+section	sec-Variable-Uniqueness	5	5.8.1	Variable Uniqueness	
+section	sec-Variable-Uniqueness.Formal-Specification	5		Formal Specification	
+section	sec-Variable-Uniqueness.Explanatory-Text	5		Explanatory Text	
+section	sec-Variables-Are-Input-Types	5	5.8.2	Variables Are Input Types	
+section	sec-Variables-Are-Input-Types.Formal-Specification	5		Formal Specification	
+section	sec-Variables-Are-Input-Types.Explanatory-Text	5		Explanatory Text	
+section	sec-All-Variable-Uses-Defined	5	5.8.3	All Variable Uses Defined	
+section	sec-All-Variable-Uses-Defined.Formal-Specification	5		Formal Specification	
+section	sec-All-Variable-Uses-Defined.Explanatory-Text	5		Explanatory Text	
+section	sec-All-Variables-Used	5	5.8.4	All Variables Used	
+section	sec-All-Variables-Used.Formal-Specification	5		Formal Specification	
+section	sec-All-Variables-Used.Explanatory-Text	5		Explanatory Text	
+section	sec-All-Variable-Usages-Are-Allowed	5	5.8.5	All Variable Usages Are Allowed	
+section	sec-All-Variable-Usages-Are-Allowed.Formal-Specification	5		Formal Specification	
+section	sec-All-Variable-Usages-Are-Allowed.Explanatory-Text	5		Explanatory Text	
+section	sec-All-Variable-Usages-Are-Allowed.Allowing-Optional-Variables-When-Default-Values-Exist	5		Allowing Optional Variables When Default Values Exist	
+section	sec-Execution	6	6	Execution	
+section	sec-Executing-Requests	6	6.1	Executing Requests	
+section	sec-Validating-Requests	6	6.1.1	Validating Requests	
+section	sec-Coercing-Variable-Values	6	6.1.2	Coercing Variable Values	
+section	sec-Executing-Operations	6	6.2	Executing Operations	
+section	sec-Query	6	6.2.1	Query	
+section	sec-Mutation	6	6.2.2	Mutation	
+section	sec-Subscription	6	6.2.3	Subscription	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Subscription.Event-Streams	6		Event Streams	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Subscription.Supporting-Subscriptions-at-Scale	6		Supporting Subscriptions at Scale	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Subscription.Delivery-Agnostic	6		Delivery Agnostic	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Source-Stream	6	6.2.3.1	Source Stream	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Subscription.Response-Stream	6	6.2.3.2	Response Stream	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Unsubscribe	6	6.2.3.3	Unsubscribe	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+section	sec-Executing-Selection-Sets	6	6.3	Executing Selection Sets	
+section	sec-Executing-the-Root-Selection-Set	6	6.3.1	Executing the Root Selection Set	
+section	sec-Field-Collection	6	6.3.2	Field Collection	
+section	sec-Field-Collection.Merging-Selection-Sets	6		Merging Selection Sets	
+section	sec-Executing-Collected-Fields	6	6.3.3	Executing Collected Fields	
+section	sec-Executing-Collected-Fields.Errors-and-Non-Null-Types	6		Errors and Non-Null Types	
+section	sec-Normal-and-Serial-Execution	6	6.3.4	Normal and Serial Execution	
+section	sec-Executing-Fields	6	6.4	Executing Fields	
+section	sec-Coercing-Field-Arguments	6	6.4.1	Coercing Field Arguments	
+section	sec-Value-Resolution	6	6.4.2	Value Resolution	
+section	sec-Value-Completion	6	6.4.3	Value Completion	
+section	sec-Value-Completion.Coercing-Results	6		Coercing Results	
+section	sec-Value-Completion.Resolving-Abstract-Types	6		Resolving Abstract Types	
+section	sec-Handling-Execution-Errors	6	6.4.4	Handling Execution Errors	
+section	sec-Response	7	7	Response	
+section	sec-Response-Format	7	7.1	Response Format	
+section	sec-Execution-Result	7	7.1.1	Execution Result	
+section	sec-Response-Format.Response-Stream	7	7.1.2	Response Stream	
+section	sec-Request-Error-Result	7	7.1.3	Request Error Result	
+section	sec-Response-Position	7	7.1.4	Response Position	
+section	sec-Data	7	7.1.5	Data	
+section	sec-Errors	7	7.1.6	Errors	
+section	sec-Errors.Request-Errors	7		Request Errors	
+section	sec-Errors.Execution-Errors	7		Execution Errors	
+section	sec-Errors.Error-Result-Format	7		Error Result Format	
+section	sec-Extensions	7	7.1.7	Extensions	
+section	sec-Additional-Entries	7	7.1.8	Additional Entries	
+section	sec-Serialization-Format	7	7.2	Serialization Format	
+section	sec-JSON-Serialization	7	7.2.1	JSON Serialization	
+section	sec-Serialized-Map-Ordering	7	7.2.2	Serialized Map Ordering	
+section	sec-Appendix-Conformance	A	A	Appendix: Conformance	no-behaviour: prose with nothing for an implementation to do (Appendix A, conformance boilerplate)
+section	sec-Appendix-Conformance.Conforming-Algorithms	A		Conforming Algorithms	no-behaviour: prose with nothing for an implementation to do (Appendix A, conformance boilerplate)
+section	sec-Appendix-Conformance.Non-Normative-Portions	A		Non-Normative Portions	no-behaviour: prose with nothing for an implementation to do (Appendix A, conformance boilerplate)
+section	sec-Appendix-Notation-Conventions	B	B	Appendix: Notation Conventions	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Context-Free-Grammar	B	B.1	Context-Free Grammar	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Lexical-and-Syntactic-Grammar	B	B.2	Lexical and Syntactic Grammar	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Notation	B	B.3	Grammar Notation	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Notation.Constraints	B		Constraints	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Notation.Lookahead-Restrictions	B		Lookahead Restrictions	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Notation.Optionality-and-Lists	B		Optionality and Lists	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Notation.Parameterized-Grammar-Productions	B		Parameterized Grammar Productions	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Grammar-Semantics	B	B.4	Grammar Semantics	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Algorithms	B	B.5	Algorithms	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Data-Collections	B	B.6	Data Collections	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Data-Collections.List	B		List	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Data-Collections.Set	B		Set	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Data-Collections.Map	B		Map	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+section	sec-Appendix-Grammar-Summary	C	C	Appendix: Grammar Summary	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Appendix-Grammar-Summary.Source-Text	C	C.1	Source Text	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Appendix-Grammar-Summary.Ignored-Tokens	C	C.2	Ignored Tokens	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Appendix-Grammar-Summary.Lexical-Tokens	C	C.3	Lexical Tokens	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Document-Syntax	C	C.4	Document Syntax	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Schema-Coordinate-Syntax	C	C.5	Schema Coordinate Syntax	grammar-summary: Appendix C restates the §2 and §3 productions, which are covered directly
+section	sec-Appendix-Type-System-Definitions	D	D	Appendix: Type System Definitions	
+section	sec-Appendix-Copyright-and-Licensing	E	E	Appendix: Copyright and Licensing	no-behaviour: prose with nothing for an implementation to do (Appendix E, copyright and licensing)
+section	sec-Appendix-Copyright-and-Licensing.Copyright-Notice	E		Copyright Notice	no-behaviour: prose with nothing for an implementation to do (Appendix E, copyright and licensing)
+section	sec-Appendix-Copyright-and-Licensing.Licensing	E		Licensing	no-behaviour: prose with nothing for an implementation to do (Appendix E, copyright and licensing)
+algorithm	BlockStringValue()	2		BlockStringValue()	
+algorithm	IsInputType()	3		IsInputType()	
+algorithm	IsOutputType()	3		IsOutputType()	
+algorithm	IsValidImplementation()	3		IsValidImplementation()	
+algorithm	IsValidImplementationFieldType()	3		IsValidImplementationFieldType()	
+algorithm	IsSubType()	3		IsSubType()	
+algorithm	InputObjectDefaultValueHasCycle()	3		InputObjectDefaultValueHasCycle()	
+algorithm	InputFieldDefaultValueHasCycle()	3		InputFieldDefaultValueHasCycle()	
+algorithm	CollectSubscriptionFields()	5		CollectSubscriptionFields()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	FieldsInSetCanMerge()	5		FieldsInSetCanMerge()	
+algorithm	SameResponseShape()	5		SameResponseShape()	
+algorithm	DetectFragmentCycles()	5		DetectFragmentCycles()	
+algorithm	GetPossibleTypes()	5		GetPossibleTypes()	
+algorithm	IsVariableUsageAllowed()	5		IsVariableUsageAllowed()	
+algorithm	IsNonNullPosition()	5		IsNonNullPosition()	
+algorithm	AreTypesCompatible()	5		AreTypesCompatible()	
+algorithm	ExecuteRequest()	6		ExecuteRequest()	
+algorithm	GetOperation()	6		GetOperation()	
+algorithm	CoerceVariableValues()	6		CoerceVariableValues()	
+algorithm	ExecuteQuery()	6		ExecuteQuery()	
+algorithm	ExecuteMutation()	6		ExecuteMutation()	
+algorithm	Subscribe()	6		Subscribe()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	CreateSourceEventStream()	6		CreateSourceEventStream()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	ResolveFieldEventStream()	6		ResolveFieldEventStream()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	MapSourceToResponseEvent()	6		MapSourceToResponseEvent()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	ExecuteSubscriptionEvent()	6		ExecuteSubscriptionEvent()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	Unsubscribe()	6		Unsubscribe()	subscriptions: execution of subscriptions is out of scope by decision (their *validation* is not)
+algorithm	ExecuteRootSelectionSet()	6		ExecuteRootSelectionSet()	
+algorithm	CollectFields()	6		CollectFields()	
+algorithm	DoesFragmentTypeApply()	6		DoesFragmentTypeApply()	
+algorithm	CollectSubfields()	6		CollectSubfields()	
+algorithm	ExecuteCollectedFields()	6		ExecuteCollectedFields()	
+algorithm	ExecuteField()	6		ExecuteField()	
+algorithm	CoerceArgumentValues()	6		CoerceArgumentValues()	
+algorithm	ResolveFieldValue()	6		ResolveFieldValue()	
+algorithm	CompleteValue()	6		CompleteValue()	
+algorithm	CoerceResult()	6		CoerceResult()	
+algorithm	ResolveAbstractType()	6		ResolveAbstractType()	
+algorithm	Fibonacci()	B		Fibonacci()	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	SourceCharacter	2		SourceCharacter	
+production	Whitespace	2		Whitespace	
+production	LineTerminator	2		LineTerminator	
+production	Comment	2		Comment	
+production	CommentChar	2		CommentChar	
+production	Comma	2		Comma	
+production	Token	2		Token	
+production	Ignored	2		Ignored	
+production	UnicodeBOM	2		UnicodeBOM	
+production	Punctuator	2		Punctuator	
+production	Name	2		Name	
+production	NameStart	2		NameStart	
+production	NameContinue	2		NameContinue	
+production	Letter	2		Letter	
+production	Digit	2		Digit	
+production	Description	2		Description	
+production	Document	2		Document	
+production	Definition	2		Definition	
+production	ExecutableDocument	2		ExecutableDocument	
+production	ExecutableDefinition	2		ExecutableDefinition	
+production	OperationDefinition	2		OperationDefinition	
+production	OperationType	2		OperationType	
+production	SelectionSet	2		SelectionSet	
+production	Selection	2		Selection	
+production	Field	2		Field	
+production	Arguments	2		Arguments	
+production	Argument	2		Argument	
+production	Alias	2		Alias	
+production	FragmentSpread	2		FragmentSpread	
+production	FragmentDefinition	2		FragmentDefinition	
+production	FragmentName	2		FragmentName	
+production	TypeCondition	2		TypeCondition	
+production	InlineFragment	2		InlineFragment	
+production	Value	2		Value	
+production	IntValue	2		IntValue	
+production	IntegerPart	2		IntegerPart	
+production	NegativeSign	2		NegativeSign	
+production	NonZeroDigit	2		NonZeroDigit	
+production	FloatValue	2		FloatValue	
+production	FractionalPart	2		FractionalPart	
+production	ExponentPart	2		ExponentPart	
+production	ExponentIndicator	2		ExponentIndicator	
+production	Sign	2		Sign	
+production	BooleanValue	2		BooleanValue	
+production	StringValue	2		StringValue	
+production	StringCharacter	2		StringCharacter	
+production	EscapedUnicode	2		EscapedUnicode	
+production	HexDigit	2		HexDigit	
+production	EscapedCharacter	2		EscapedCharacter	
+production	BlockString	2		BlockString	
+production	BlockStringCharacter	2		BlockStringCharacter	
+production	NullValue	2		NullValue	
+production	EnumValue	2		EnumValue	
+production	ListValue	2		ListValue	
+production	ObjectValue	2		ObjectValue	
+production	ObjectField	2		ObjectField	
+production	Variable	2		Variable	
+production	VariablesDefinition	2		VariablesDefinition	
+production	VariableDefinition	2		VariableDefinition	
+production	DefaultValue	2		DefaultValue	
+production	Type	2		Type	
+production	NamedType	2		NamedType	
+production	ListType	2		ListType	
+production	NonNullType	2		NonNullType	
+production	Directives	2		Directives	
+production	Directive	2		Directive	
+production	SchemaCoordinate	2		SchemaCoordinate	
+production	TypeCoordinate	2		TypeCoordinate	
+production	MemberCoordinate	2		MemberCoordinate	
+production	ArgumentCoordinate	2		ArgumentCoordinate	
+production	DirectiveCoordinate	2		DirectiveCoordinate	
+production	DirectiveArgumentCoordinate	2		DirectiveArgumentCoordinate	
+production	SchemaCoordinateToken	2		SchemaCoordinateToken	
+production	SchemaCoordinatePunctuator	2		SchemaCoordinatePunctuator	
+production	TypeSystemDocument	3		TypeSystemDocument	
+production	TypeSystemDefinition	3		TypeSystemDefinition	
+production	TypeSystemExtensionDocument	3		TypeSystemExtensionDocument	
+production	TypeSystemDefinitionOrExtension	3		TypeSystemDefinitionOrExtension	
+production	TypeSystemExtension	3		TypeSystemExtension	
+production	SchemaDefinition	3		SchemaDefinition	
+production	RootOperationTypeDefinition	3		RootOperationTypeDefinition	
+production	SchemaExtension	3		SchemaExtension	
+production	TypeDefinition	3		TypeDefinition	
+production	TypeExtension	3		TypeExtension	
+production	ScalarTypeDefinition	3		ScalarTypeDefinition	
+production	ScalarTypeExtension	3		ScalarTypeExtension	
+production	ObjectTypeDefinition	3		ObjectTypeDefinition	
+production	ImplementsInterfaces	3		ImplementsInterfaces	
+production	FieldsDefinition	3		FieldsDefinition	
+production	FieldDefinition	3		FieldDefinition	
+production	ArgumentsDefinition	3		ArgumentsDefinition	
+production	InputValueDefinition	3		InputValueDefinition	
+production	ObjectTypeExtension	3		ObjectTypeExtension	
+production	InterfaceTypeDefinition	3		InterfaceTypeDefinition	
+production	InterfaceTypeExtension	3		InterfaceTypeExtension	
+production	UnionTypeDefinition	3		UnionTypeDefinition	
+production	UnionMemberTypes	3		UnionMemberTypes	
+production	UnionTypeExtension	3		UnionTypeExtension	
+production	EnumTypeDefinition	3		EnumTypeDefinition	
+production	EnumValuesDefinition	3		EnumValuesDefinition	
+production	EnumValueDefinition	3		EnumValueDefinition	
+production	EnumTypeExtension	3		EnumTypeExtension	
+production	InputObjectTypeDefinition	3		InputObjectTypeDefinition	
+production	InputFieldsDefinition	3		InputFieldsDefinition	
+production	InputObjectTypeExtension	3		InputObjectTypeExtension	
+production	DirectiveDefinition	3		DirectiveDefinition	
+production	DirectiveLocations	3		DirectiveLocations	
+production	DirectiveLocation	3		DirectiveLocation	
+production	ExecutableDirectiveLocation	3		ExecutableDirectiveLocation	
+production	TypeSystemDirectiveLocation	3		TypeSystemDirectiveLocation	
+production	DirectiveExtension	3		DirectiveExtension	
+production	NonTerminalWithSingleDefinition	B		NonTerminalWithSingleDefinition	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	NonTerminalWithManyDefinitions	B		NonTerminalWithManyDefinitions	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	ListOfLetterA	B		ListOfLetterA	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Word	B		Word	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Sentence	B		Sentence	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	SafeWord	B		SafeWord	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	NonBooleanName	B		NonBooleanName	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Book	B		Book	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Page_list	B		Page_list	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Example	B		Example	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)
+production	Example_param	B		Example_param	no-behaviour: prose with nothing for an implementation to do (Appendix B, notation conventions)

@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 
 private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErrorsOrThrow()
 
-// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#sec--deprecated
+// https://spec.graphql.org/draft/#sec-Objects.Type-Validation
 class SchemaValidationDeprecationTests {
 
 	@Test

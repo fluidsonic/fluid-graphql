@@ -75,6 +75,8 @@ class SchemaPrinterTests {
 		)
 	}
 
+	// A description written on the schema survives printing, which is §3.2's "descriptions … are preserved".
+	// https://spec.graphql.org/draft/#sec-Type-System-Descriptions
 	@Test
 	fun printSchema_printsSchemaBlockForSchemaDescription() {
 		assertEquals(
@@ -100,6 +102,9 @@ class SchemaPrinterTests {
 		)
 	}
 
+	// "When representing a GraphQL schema using the type system definition language, all built-in scalars must be
+	// omitted for brevity."
+	// https://spec.graphql.org/draft/#sec-Scalars.Built-in-Scalars
 	@Test
 	fun printSchema_omitsBuiltinScalarsByName() {
 		val schema = schemaOf("type Query { text: String, count: Int, id: ID! }")
@@ -138,6 +143,92 @@ class SchemaPrinterTests {
 			expected = """
 				type Query {
 				  a: String
+				}
+			""".trimIndent(),
+		)
+	}
+
+	// A deliberate divergence from graphql-js, pinned so it cannot drift silently. fluid asks whether *any* named type
+	// uses a default root type name; graphql-js counts only object types, so `type Query { a: Int } scalar Mutation`
+	// omits the block upstream and keeps it here. Upstream's omission provably fails to round-trip: re-parsing the
+	// printed SDL would read `scalar Mutation` as the mutation root and report it as a non-object root type. The
+	// section's letter says "any other type", not "any other object type", so the narrowing is not ported. Verified for
+	// scalar, interface, input, enum and union, and for a default-named `Subscription` as well as `Mutation`.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types.Default-Root-Operation-Type-Names
+	@Test
+	fun printSchema_keepsSchemaBlockWhenANonObjectTypeUsesADefaultRootTypeName() {
+		assertEquals(
+			actual = printSchema(schemaOf("type Query { a: Int } scalar Mutation")),
+			expected = """
+				schema {
+				  query: Query
+				}
+
+				type Query {
+				  a: Int
+				}
+
+				scalar Mutation
+			""".trimIndent(),
+		)
+
+		assertEquals(
+			actual = printSchema(schemaOf("type Query { a: Int } scalar Subscription")),
+			expected = """
+				schema {
+				  query: Query
+				}
+
+				type Query {
+				  a: Int
+				}
+
+				scalar Subscription
+			""".trimIndent(),
+		)
+
+		// Every other non-object kind blocks omission the same way.
+		for (definition in listOf("interface Mutation { a: Int }", "input Mutation { a: Int }", "enum Mutation { A }", "union Mutation = Query")) {
+			assertTrue(
+				printSchema(schemaOf("type Query { a: Int } $definition")).startsWith("schema {"),
+				"expected `$definition` to block omission of the schema definition",
+			)
+		}
+	}
+
+	// The schema definition may only be omitted when each root operation type uses its default name *and* no other
+	// type uses any default root type name. This is the specification's own Example 42: `Mutation` is an ordinary
+	// type here, so dropping the block would make a re-parse presume it to be the mutation root.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types.Default-Root-Operation-Type-Names
+	@Test
+	fun printSchema_printsSchemaBlockWhenANonRootTypeUsesADefaultRootTypeName() {
+		assertEquals(
+			actual = printSchema(
+				schemaOf(
+					"""
+					schema { query: Query }
+					type Query { latestVirus: Virus }
+					type Virus { name: String, mutations: [Mutation] }
+					type Mutation { name: String }
+					""",
+				),
+			),
+			expected = """
+				schema {
+				  query: Query
+				}
+
+				type Query {
+				  latestVirus: Virus
+				}
+
+				type Virus {
+				  name: String
+				  mutations: [Mutation]
+				}
+
+				type Mutation {
+				  name: String
 				}
 			""".trimIndent(),
 		)
@@ -202,6 +293,52 @@ class SchemaPrinterTests {
 		)
 
 		assertTrue(schema.toString().contains("\n\tid: ID!"), "GSchema.toString() must indent with tabs")
+	}
+
+	// A directive definition carries a `DirectivesConst?` slot of its own, and `printSchema` filters what it applies
+	// exactly as it does everywhere else: `@deprecated` survives, every other applied directive is dropped.
+	// https://spec.graphql.org/draft/#DirectiveDefinition
+	@Test
+	fun printSchema_printsDeprecatedOnDirectiveDefinition() {
+		assertEquals(
+			actual = printSchema(
+				schemaOf(
+					"""
+					type Query { a: String }
+					directive @marker on DIRECTIVE_DEFINITION
+					directive @plain @marker on FIELD
+					directive @gone @deprecated on FIELD
+					directive @goneWithReason(x: Int) @deprecated(reason: "Use @gone") repeatable on FIELD
+					""",
+				),
+			),
+			expected = """
+				directive @marker on DIRECTIVE_DEFINITION
+
+				directive @plain on FIELD
+
+				directive @gone @deprecated on FIELD
+
+				directive @goneWithReason(x: Int) @deprecated(reason: "Use @gone") repeatable on FIELD
+
+				type Query {
+				  a: String
+				}
+			""".trimIndent(),
+		)
+	}
+
+	// "When representing a GraphQL schema using the type system definition language, all built-in directives may be
+	// omitted for brevity." Asserted directly rather than as a side effect of an unrelated expected-output block, so
+	// `SchemaPrinter.specifiedDirectiveNames` is pinned on its own.
+	// https://spec.graphql.org/draft/#sec-Type-System.Directives.Built-in-Directives
+	@Test
+	fun printSchema_omitsEveryBuiltInDirectiveDefinition() {
+		val printed = printSchema(schemaOf("type Query { a: String }"))
+
+		for (name in listOf("skip", "include", "deprecated", "specifiedBy", "oneOf")) {
+			assertFalse(printed.contains("directive @$name"), "expected `directive @$name` to be omitted, printed:\n$printed")
+		}
 	}
 
 	private fun schemaOf(source: String) = GSchema.parse(source).valueOrThrow()

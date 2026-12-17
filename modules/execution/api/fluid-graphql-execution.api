@@ -271,8 +271,8 @@ public final class io/fluidsonic/graphql/GValidationRule$Companion {
 	public final fun getNoSchemaIntrospection ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getObjectFieldExistence ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getObjectFieldNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
-	public final fun getObjectFieldRequirement ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getOperationDefinitionNameExclusivity ()Lio/fluidsonic/graphql/GValidationRule;
+	public final fun getOperationTypeExistence ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getScalarLeaves ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getSelectionUnambiguity ()Lio/fluidsonic/graphql/GValidationRule;
 	public final fun getSpecified ()Ljava/util/List;
@@ -299,6 +299,7 @@ public abstract class io/fluidsonic/graphql/GValidationVisitor {
 	protected fun onDefinition (Lio/fluidsonic/graphql/GDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
 	protected fun onDirective (Lio/fluidsonic/graphql/GDirective;Lio/fluidsonic/graphql/GValidationVisit;)V
 	protected fun onDirectiveDefinition (Lio/fluidsonic/graphql/GDirectiveDefinition;Lio/fluidsonic/graphql/GValidationVisit;)V
+	protected fun onDirectiveExtension (Lio/fluidsonic/graphql/GDirectiveExtension;Lio/fluidsonic/graphql/GValidationVisit;)V
 	protected fun onDocument (Lio/fluidsonic/graphql/GDocument;Lio/fluidsonic/graphql/GValidationVisit;)V
 	protected fun onEnumType (Lio/fluidsonic/graphql/GEnumType;Lio/fluidsonic/graphql/GValidationVisit;)V
 	protected fun onEnumTypeExtension (Lio/fluidsonic/graphql/GEnumTypeExtension;Lio/fluidsonic/graphql/GValidationVisit;)V

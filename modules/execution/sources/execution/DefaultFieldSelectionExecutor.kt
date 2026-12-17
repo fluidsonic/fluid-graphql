@@ -2,7 +2,18 @@ package io.fluidsonic.graphql
 
 internal object DefaultFieldSelectionExecutor {
 
+	// §3.6.3 Result Coercion is a pointer sentence — "see Value Completion" — and this is fluid's `CompleteValue()`.
+	// §3.7.3 and §3.8.1 are the same pointer for an abstract type: once `resolveAbstractType` has named the concrete
+	// object type, the shared `is GCompositeType` arm below completes it through the very same expression an object
+	// type takes, which is literally what "the same as the result coercion of the object" says.
+	// §3.11.1, §3.12.2 and §3.13 are the analogous pointers for the list, non-null and combined arms.
+	// https://spec.graphql.org/draft/#sec-Value-Completion
 	// https://spec.graphql.org/draft/#CompleteValue()
+	// https://spec.graphql.org/draft/#sec-Objects.Result-Coercion
+	// https://spec.graphql.org/draft/#sec-Interfaces.Result-Coercion
+	// https://spec.graphql.org/draft/#sec-Unions.Result-Coercion
+	// https://spec.graphql.org/draft/#sec-List.Result-Coercion
+	// https://spec.graphql.org/draft/#sec-Non-Null.Result-Coercion
 	private suspend fun complete(
 		selections: List<GFieldSelection>,
 		result: GResult<Any?>,
@@ -22,7 +33,7 @@ internal object DefaultFieldSelectionExecutor {
 						GError(
 							message = "Field '${parentType.name}.${fieldDefinition.name}' of type '${fieldDefinition.type}' resolved to null.",
 							path = path,
-							nodes = listOfNotNull(selections.firstOrNull()?.nameNode),
+							nodes = listOfNotNull(selections.firstOrNull()),
 						),
 					)
 
@@ -30,17 +41,21 @@ internal object DefaultFieldSelectionExecutor {
 				}
 
 				else -> when (type) {
-					is GCompositeType -> {
-						val childType = when (type) {
-							is GAbstractType -> resolveAbstractType(
-								abstractType = type,
-								objectValue = value,
-								context = context,
-							)
+					// The failure to resolve an abstract type is *returned* rather than thrown, so it stays inside
+					// this field's frame: the `flatMapErrors` below then nullifies it by this position's own type,
+					// and the list-element frame keeps the index it added to `path`. Throwing instead would unwind
+					// past both, and the catch that received it could not know either.
+					is GCompositeType -> when (type) {
+						is GAbstractType -> resolveAbstractType(
+							abstractType = type,
+							objectValue = value,
+							path = path,
+							selections = selections,
+							context = context,
+						)
 
-							is GObjectType -> type
-						}
-
+						is GObjectType -> GResult.success(type)
+					}.flatMapValue { childType ->
 						context.selectionSetExecutor.execute(
 							selectionSet = mergeSelectionSets(selections),
 							parent = value,
@@ -83,7 +98,7 @@ internal object DefaultFieldSelectionExecutor {
 								GError(
 									message = "Expected Iterable, but did not find one for field \"${parentType.name}.${fieldDefinition.name}\".",
 									path = path,
-									nodes = listOfNotNull(selections.firstOrNull()?.nameNode),
+									nodes = listOfNotNull(selections.firstOrNull()),
 								),
 							)
 
@@ -115,6 +130,9 @@ internal object DefaultFieldSelectionExecutor {
 									}
 						}
 
+					// This arm and the `is GListType ->` arm above are, together, §3.13's "apply in a recursive
+					// fashion": each unwraps one wrapper and calls back into `complete` with the inner type.
+					// https://spec.graphql.org/draft/#sec-Combining-List-and-Non-Null
 					is GNonNullType -> {
 						val completed = complete(
 							selections = selections,
@@ -130,7 +148,10 @@ internal object DefaultFieldSelectionExecutor {
 						// The unwrapped frame answers an execution error of its own — a failed output coercion, or a
 						// non-null child that nullified itself — by becoming null, because the type it was given
 						// is nullable. This position is not, so that null cannot stand here and the errors have
-						// to keep propagating outwards instead of stopping one level too early.
+						// to keep propagating outwards instead of stopping one level too early. That refusal *is*
+						// §3.12.2's "if that result was null, then an execution error must be raised": the error is
+						// not merely relayed here, it is what a null in a non-null position becomes.
+						// https://spec.graphql.org/draft/#sec-Non-Null.Result-Coercion
 						// https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
 						when {
 							completed.valueOrNull() === null && completed.errors.isNotEmpty() -> GResult.failure(completed.errors)
@@ -143,34 +164,14 @@ internal object DefaultFieldSelectionExecutor {
 		.flatMapErrors { errors -> nullifyErrors(errors = errors, type = type) }
 
 	// An execution error stops at the first nullable position and keeps propagating outwards through
-	// non-null ones. https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
+	// non-null ones — and when the position it stops at is a list, the *entire* list becomes null rather
+	// than just the element that failed, because a non-null element type cannot hold the null either.
+	// https://spec.graphql.org/draft/#sec-Handling-Execution-Errors
+	// https://spec.graphql.org/draft/#sec-Executing-Collected-Fields.Errors-and-Non-Null-Types
+	// https://spec.graphql.org/draft/#sec-Combining-List-and-Non-Null
 	private fun nullifyErrors(errors: List<GError>, type: GType): GResult<Any?> = when (type) {
 		is GNonNullType -> GResult.failure(errors)
 		else -> GResult.success(value = null, errors = errors)
-	}
-
-	// The Kotlin counterpart of graphql-js's `isIterableObject`, which `completeListValue` uses to decide
-	// what may stand for a list: any *object* carrying a callable `Symbol.iterator`, so arrays, typed
-	// arrays, `Set`s, generators and hand-written iterables all qualify, while a primitive string does not
-	// even though JavaScript strings are iterable (verified against graphql@17.0.2).
-	// `Collection` alone would be too narrow for that: a `Sequence` (the generator analogue) and the array
-	// types implement no collection interface, yet a resolver handing one back plainly meant a list.
-	// `String` is a `CharSequence` rather than an `Iterable`, so it is rejected here exactly as upstream.
-	// The unsigned array types need no arm of their own: `UIntArray` and its three siblings implement
-	// `Collection`, so `is Iterable<*>` already matches them and they complete like any other collection.
-	private fun listElementsOrNull(value: Any): Iterable<*>? = when (value) {
-		is Iterable<*> -> value
-		is Sequence<*> -> value.asIterable()
-		is Array<*> -> value.asList()
-		is BooleanArray -> value.asList()
-		is ByteArray -> value.asList()
-		is CharArray -> value.asList()
-		is DoubleArray -> value.asList()
-		is FloatArray -> value.asList()
-		is IntArray -> value.asList()
-		is LongArray -> value.asList()
-		is ShortArray -> value.asList()
-		else -> null
 	}
 
 	private fun convertOutput(
@@ -189,6 +190,7 @@ internal object DefaultFieldSelectionExecutor {
 		context = context,
 	)
 
+	// https://spec.graphql.org/draft/#sec-Executing-Fields
 	// https://spec.graphql.org/draft/#ExecuteField()
 	suspend fun execute(selections: List<GFieldSelection>, parent: Any, parentType: GObjectType, path: GPath, context: DefaultExecutorContext): GResult<Any?> =
 		try {
@@ -197,7 +199,7 @@ internal object DefaultFieldSelectionExecutor {
 			// Errors raised for conditions that cannot occur in a validated document must still honour the
 			// GResult contract rather than escaping as a raw exception.
 			GResult.failure(exception.errors)
-		}
+		}.mapErrors { errors -> errors.map { it.locatedAt(selections) } }
 
 	private suspend fun executeField(
 		selections: List<GFieldSelection>,
@@ -359,6 +361,7 @@ internal object DefaultFieldSelectionExecutor {
 	// Together with `DefaultSelectionSetExecutor.collectFieldSelections` this implements
 	// https://spec.graphql.org/draft/#CollectSubfields(): the sub-selections of every merged field are concatenated
 	// here, and collected there in a single pass, rather than collected per field and merged afterwards.
+	// https://spec.graphql.org/draft/#sec-Field-Collection.Merging-Selection-Sets
 	//
 	// That single pass shares one `visitedFragments` set across all merged fields, so a fragment spread under two of
 	// them expands only once. graphql-js `collectSubfields` does the same — it builds one context, and therefore one
@@ -372,15 +375,45 @@ internal object DefaultFieldSelectionExecutor {
 	private fun mergeSelectionSets(fieldSelections: List<GFieldSelection>) =
 		GSelectionSet(selections = fieldSelections.flatMap { it.selectionSet?.selections.orEmpty() })
 
+	// Answers a failure rather than throwing one, because only the caller's frame knows the field's nullability
+	// and its index inside a list — see the call site.
+	//
+	// Task #58's default resolver, ported from graphql-js's `defaultTypeResolver`: a resolved value that is itself
+	// a `Map` carrying a `"__typename"` string entry names its own concrete object type outright, with no
+	// `kotlinType` involved at all — the Kotlin-shaped analogue of upstream reading a `__typename` property off a
+	// duck-typed JS object. That name-based route is checked, and wins, before the `kotlinType`-based instance
+	// check below, matching upstream's own precedence of `__typename` over its `isTypeOf` fallback. A resolver
+	// returning a plain `Map<String, Any?>` for a dynamic, untyped value is already how this codebase's own tests
+	// model such values (see `AbstractTypeResolutionTests`), so this reads an existing shape rather than inventing
+	// new public API surface. A `Map` without a `"__typename"` entry, or a non-`Map` value, falls through to the
+	// existing `kotlinType` check unchanged.
+	// https://spec.graphql.org/draft/#sec-Value-Completion.Resolving-Abstract-Types
 	// https://spec.graphql.org/draft/#ResolveAbstractType()
-	private fun resolveAbstractType(abstractType: GAbstractType, objectValue: Any, context: DefaultExecutorContext) = // FIXME support default resolver
-		context.schema.getPossibleTypes(abstractType)
-			.firstOrNull { it.kotlinType?.isInstance(objectValue) ?: false } // FIXME
-			?: GError(
-				message = "Cannot resolve abstract type '${abstractType.name}' for Kotlin type " +
-					"'${objectValue::class.qualifiedName}': $objectValue",
-			).throwException()
+	// https://spec.graphql.org/draft/#sec-Interfaces.Result-Coercion
+	// https://spec.graphql.org/draft/#sec-Unions.Result-Coercion
+	private fun resolveAbstractType(
+		abstractType: GAbstractType,
+		objectValue: Any,
+		path: GPath,
+		selections: List<GFieldSelection>,
+		context: DefaultExecutorContext,
+	): GResult<GObjectType> {
+		val possibleTypes = context.schema.getPossibleTypes(abstractType)
+		val typeNameFromValue = (objectValue as? Map<*, *>)?.get("__typename") as? String
 
+		return (possibleTypes.firstOrNull { it.name == typeNameFromValue } ?: possibleTypes.firstOrNull { it.kotlinType?.isInstance(objectValue) ?: false })
+			?.let { GResult.success(it) }
+			?: GResult.failure(
+				GError(
+					message = "Cannot resolve abstract type '${abstractType.name}' for Kotlin type " +
+						"'${objectValue::class.qualifiedName}': $objectValue",
+					path = path,
+					nodes = listOfNotNull(selections.firstOrNull()),
+				),
+			)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Value-Resolution
 	// https://spec.graphql.org/draft/#ResolveFieldValue()
 	private suspend fun resolveFieldValue(parent: Any, resolverContext: DefaultFieldResolverContext, context: DefaultExecutorContext): GResult<Any?> =
 		GResult.catchErrors {
@@ -394,4 +427,18 @@ internal object DefaultFieldSelectionExecutor {
 					}
 			}
 		}
+}
+
+// An error raised inside a resolver, an output coercer or a lazily iterated list value knows nothing of the
+// document, so it arrives without a location — and the specification says an error "should contain an entry with
+// the key `locations`". `DefaultFieldSelectionExecutor.execute` is the innermost frame that still holds the field
+// selection the failure happened at, so the selection is attached there, the same way `withExceptionHandler`
+// fills in a missing `path`. The field selection rather than its name node, because a field begins at its alias.
+//
+// A nested field's error has already passed through this on its own way out and carries its own node by then,
+// which is what `nodes.isEmpty()` keeps from being overwritten with the enclosing field's position.
+// https://spec.graphql.org/draft/#sec-Errors.Error-Result-Format
+private fun GError.locatedAt(selections: List<GFieldSelection>): GError = when {
+	nodes.isEmpty() && origins.isEmpty() -> copy(nodes = listOfNotNull(selections.firstOrNull()))
+	else -> this
 }

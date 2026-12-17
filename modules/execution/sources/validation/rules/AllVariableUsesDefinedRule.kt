@@ -10,6 +10,12 @@ internal class AllVariableUsesDefinedRule(context: GValidationContext) : Validat
 
 		// The names are collected by `onVariableDefinition` while the operation's subtree is traversed, so they are
 		// only complete once the traversal leaves the operation again.
+		// Two registered divergences from graphql@17.0.2 live here, both in README.md's register. The message names
+		// neither the operation nor attaches it — upstream reports `Variable "$x" is not defined by operation "Q".`
+		// carrying [Variable, OperationDefinition] — and a *fragment's* own variable definitions are not consulted, so
+		// `query Q { ...f } fragment f($x: String) on Query { field(arg: $x) }` is invalid here and valid upstream
+		// under `experimentalFragmentArguments`.
+		// https://spec.graphql.org/draft/#sec-All-Variable-Uses-Defined.Formal-Specification
 		visit.afterChildren {
 			val usages = collectVariableRefs(definition, context.document)
 			for ((name, node) in usages) {

@@ -118,4 +118,51 @@ class SchemaValidationUnionTests {
 
 		assertTrue(schema.validate().single().nodes.isNotEmpty(), "expected the error to point at the offending member type")
 	}
+
+	// `validateUnionMembers` reads the MERGED union, which is what makes it the extension rule too: a member an
+	// extension contributes is in `possibleTypes` by the time the walk runs, so §3.8.3's clauses 2 and 3 need no
+	// separate check. Every expected string below is verbatim graphql@17.0.2 output.
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
+	@Test
+	fun unionExtensionRepeatingABaseMember_failsValidation() {
+		val schema = schemaOf("type Query { u: U } type A { a: Int } union U = A extend union U = A")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Union type U can only include type A once."),
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
+	@Test
+	fun unionExtensionRepeatingItsOwnMember_failsValidation() {
+		val schema = schemaOf("type Query { u: U } type A { a: Int } type B { b: Int } union U = B extend union U = A | A")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Union type U can only include type A once."),
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
+	@Test
+	fun twoUnionExtensionsAddingTheSameMember_failsValidation() {
+		val schema = schemaOf("type Query { u: U } type A { a: Int } type B { b: Int } union U = B extend union U = A extend union U = A")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Union type U can only include type A once."),
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
+	@Test
+	fun nonObjectMemberInAUnionExtension_failsValidation() {
+		val schema = schemaOf("type Query { u: U } type A { a: Int } interface I { a: Int } union U = A extend union U = I")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Union type U can only include Object types, it cannot include I."),
+		)
+	}
 }

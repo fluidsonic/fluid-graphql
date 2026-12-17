@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
 // https://spec.graphql.org/draft/#sec-Lone-Anonymous-Operation
+// https://spec.graphql.org/draft/#sec-Anonymous-Operation-Definitions
 internal class AnonymousOperationExclusivityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onDocument(document: GDocument, visit: GValidationVisit) {

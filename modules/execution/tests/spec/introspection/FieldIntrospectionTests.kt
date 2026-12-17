@@ -1,6 +1,7 @@
 package testing
 
 import io.fluidsonic.graphql.GExecutor
+import io.fluidsonic.graphql.GSchema
 import io.fluidsonic.graphql.GraphQL
 import io.fluidsonic.graphql.Object
 import io.fluidsonic.graphql.default
@@ -267,5 +268,20 @@ class FieldIntrospectionTests {
 		val oldField = fields.first { it["name"] == "oldField" }
 		assertEquals(expected = true, actual = oldField["isDeprecated"])
 		assertEquals(expected = "Use newField instead", actual = oldField["deprecationReason"])
+	}
+
+	// `args` is declared `[__InputValue!]!`, so a field taking no arguments must answer the empty list rather than
+	// `null` — which would be a type error. The empty list is graphql@17.0.2's answer for the same schema.
+	@Suppress("UNCHECKED_CAST")
+	@Test
+	fun testFieldWithoutArgumentsReportsEmptyArgs() = runTest {
+		val schema = GSchema.parse("type Query { noArgs: String }").valueOrThrow()
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute("{ __type(name: \"Query\") { fields { name args { name } } } }"))
+		val data = result["data"] as Map<String, Any?>
+		val type = data["__type"] as Map<String, Any?>
+		val field = (type["fields"] as List<Map<String, Any?>>).single { it["name"] == "noArgs" }
+
+		assertEquals(actual = field["args"], expected = emptyList<Map<String, Any?>>())
 	}
 }

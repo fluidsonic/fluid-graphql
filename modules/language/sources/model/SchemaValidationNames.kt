@@ -7,7 +7,9 @@ package io.fluidsonic.graphql
  * and a directive. A reserved *type* name is not: the [GSchema] factory refuses to build such a schema, so no
  * type reaching validation can carry one.
  */
+// §4's Reserved Names restates the same prohibition and adds the reason: `__` is what introspection's own names use.
 // https://spec.graphql.org/draft/#sec-Names.Reserved-Names
+// https://spec.graphql.org/draft/#sec-Introspection.Reserved-Names
 internal fun validateName(node: GNode.WithName, errors: MutableList<GError>) {
 	// Deliberately `startsWith` rather than `GLanguage.isValidIntrospectionName`, which additionally requires the
 	// rest of the name to be a valid identifier: graphql-js reports on the prefix alone, and a name that is not an

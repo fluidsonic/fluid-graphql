@@ -12,7 +12,7 @@ package io.fluidsonic.graphql
  * definition, which would hide a reference an extension wrote. Every node is still visited exactly once, because
  * merging copies member nodes rather than duplicating them.
  */
-// https://spec.graphql.org/draft/#sec-Type-References
+// https://spec.graphql.org/draft/#sec-Type-References.Semantics
 internal fun validateTypeReferences(node: GNode, definedTypeNames: Set<String>, errors: MutableList<GError>) {
 	// Deliberately recursive, for the same reason `referencedTypeNames` is: it walks one type or directive definition,
 	// whose nesting is bounded by how deeply a type reference can wrap and therefore by the parser.
@@ -49,7 +49,7 @@ internal fun validateRootOperationTypeReferences(
  * introspection types — which is the pool upstream's `KnownTypeNamesRule` uses when it validates SDL, and why a
  * mistyped `Type` is answered with `__Type`.
  */
-// https://spec.graphql.org/draft/#sec-Type-References
+// https://spec.graphql.org/draft/#sec-Type-References.Semantics
 private fun validateTypeReference(ref: GNamedTypeRef, definedTypeNames: Set<String>, errors: MutableList<GError>) {
 	if (ref.name in definedTypeNames) {
 		return

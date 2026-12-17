@@ -5,6 +5,8 @@ package io.fluidsonic.graphql
  *
  * When absent, the [GSchema] factory uses the conventional root type names (`Query`, `Mutation`, `Subscription`).
  */
+// https://spec.graphql.org/draft/#sec-Schema
+// https://spec.graphql.org/draft/#SchemaDefinition
 public class GSchemaDefinition(
 	override val operationTypeDefinitions: List<GOperationTypeDefinition>,
 	override val descriptionNode: GStringValue? = null,

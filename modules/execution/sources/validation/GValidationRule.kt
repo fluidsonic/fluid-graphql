@@ -46,6 +46,10 @@ public fun interface GValidationRule {
 	 */
 	public companion object {
 
+		// The five §5.8 variable rules — [allVariableUsesDefined], [allVariablesUsed],
+		// [variableDefinitionNameExclusivity], [variableDefinitionTypeValidity] and [variablesInAllowedPosition] — are
+		// what implement §5.8 Variables as a group; the section itself states no requirement beyond introducing them.
+		// https://spec.graphql.org/draft/#sec-Validation.Variables
 		/** Rejects a variable reference that the enclosing operation does not define. `#sec-All-Variable-Uses-Defined` */
 		public val allVariableUsesDefined: GValidationRule = GValidationRule(::AllVariableUsesDefinedRule)
 
@@ -64,6 +68,10 @@ public fun interface GValidationRule {
 		/** Rejects the same argument name given more than once at one location. `#sec-Argument-Uniqueness` */
 		public val argumentUniqueness: GValidationRule = GValidationRule(::ArgumentUniquenessRule)
 
+		// The three §5.7 directive rules — [directiveExclusivity], [directiveExistence] and
+		// [directiveLocationValidity] — are what implement §5.7 Directives as a group; the section itself states no
+		// requirement beyond introducing them.
+		// https://spec.graphql.org/draft/#sec-Validation.Directives
 		/** Rejects a non-repeatable directive used more than once at one location. `#sec-Directives-Are-Unique-per-Location` */
 		public val directiveExclusivity: GValidationRule = GValidationRule(::DirectiveExclusivityRule)
 
@@ -76,9 +84,25 @@ public fun interface GValidationRule {
 		/** Rejects a document that contains anything but operations and fragment definitions. `#sec-Executable-Definitions` */
 		public val documentExecutability: GValidationRule = GValidationRule(::DocumentExecutabilityRule)
 
+		// The three §5.3 field rules — [fieldSelectionExistence], [selectionUnambiguity] and [scalarLeaves] — are what
+		// implement §5.3 Fields as a group; the section itself states no requirement beyond introducing them.
+		// https://spec.graphql.org/draft/#sec-Validation.Fields
 		/** Rejects the selection of a field the selection's parent type does not define. `#sec-Field-Selections` */
 		public val fieldSelectionExistence: GValidationRule = GValidationRule(::FieldSelectionExistenceRule)
 
+		// The seven §5.5 fragment rules below are what implement §5.5 Fragments as a group; the section itself states
+		// no requirement beyond introducing them.
+		// https://spec.graphql.org/draft/#sec-Validation.Fragments
+		//
+		// The four of them that constrain a fragment *declaration* — [fragmentDefinitionNameExclusivity],
+		// [fragmentTypeConditionExistence], [fragmentTypeConditionValidity] and [fragmentDefinitionUsage] — implement
+		// §5.5.1 Fragment Declarations as a group, which likewise states no requirement of its own.
+		// https://spec.graphql.org/draft/#sec-Fragment-Declarations
+		//
+		// The remaining three — [fragmentCycleDetection], [fragmentSelectionExistence] and
+		// [fragmentSelectionPossibility] — implement §5.5.2 Fragment Spreads as a group; the spread-combining
+		// semantics that section describes are executed by `DefaultSelectionSetExecutor` under §6.4.2 Field Collection.
+		// https://spec.graphql.org/draft/#sec-Fragment-Spreads
 		/** Rejects fragment spreads that form a cycle. `#sec-Fragment-Spreads-Must-Not-Form-Cycles` */
 		public val fragmentCycleDetection: GValidationRule = GValidationRule(::FragmentCycleDetectionRule)
 
@@ -116,11 +140,11 @@ public fun interface GValidationRule {
 		/** Rejects the same input object field name given more than once in one value. `#sec-Input-Object-Field-Uniqueness` */
 		public val objectFieldNameExclusivity: GValidationRule = GValidationRule(::ObjectFieldNameExclusivityRule)
 
-		/** Rejects an input object value that omits a required field. `#sec-Input-Object-Required-Fields` */
-		public val objectFieldRequirement: GValidationRule = GValidationRule(::ObjectFieldRequirementRule)
-
 		/** Rejects two operations of the same name. `#sec-Operation-Name-Uniqueness` */
 		public val operationDefinitionNameExclusivity: GValidationRule = GValidationRule(::OperationDefinitionNameExclusivityRule)
+
+		/** Rejects an operation whose kind the schema declares no root type for. `#sec-Operation-Type-Existence` */
+		public val operationTypeExistence: GValidationRule = GValidationRule(::OperationTypeExistenceRule)
 
 		/** Rejects a leaf field with a sub-selection, and a composite field without one. `#sec-Leaf-Field-Selections` */
 		public val scalarLeaves: GValidationRule = GValidationRule(::ScalarLeavesRule)
@@ -131,7 +155,13 @@ public fun interface GValidationRule {
 		/** Rejects a subscription operation whose root selection is not exactly one non-introspection field. `#sec-Single-Root-Field` */
 		public val subscriptionRootFieldExclusivity: GValidationRule = GValidationRule(::SubscriptionRootFieldExclusivityRule)
 
-		/** Rejects a literal that the type it is used at cannot represent. `#sec-Values-of-Correct-Type` */
+		// The three §5.6 value rules — [valueValidity], [objectFieldExistence] and [objectFieldNameExclusivity] — are
+		// what implement §5.6 Values as a group; the section itself states no requirement beyond introducing them.
+		// §5.6.4 Input Object Required Fields has no handle of its own because it has no rule of its own: both of its
+		// clauses are checked by [valueValidity], exactly as graphql-js keeps both in `ValuesOfCorrectTypeRule`.
+		// https://spec.graphql.org/draft/#sec-Values
+		// https://spec.graphql.org/draft/#sec-Input-Object-Required-Fields
+		/** Rejects a literal that the type it is used at cannot represent, and an input object value that omits a required field. `#sec-Values-of-Correct-Type` `#sec-Input-Object-Required-Fields` */
 		public val valueValidity: GValidationRule = GValidationRule(::ValueValidityRule)
 
 		/** Rejects two variable definitions of the same name in one operation. `#sec-Variable-Uniqueness` */
@@ -202,8 +232,8 @@ public fun interface GValidationRule {
 				maxIntrospectionDepth,
 				objectFieldExistence,
 				objectFieldNameExclusivity,
-				objectFieldRequirement,
 				operationDefinitionNameExclusivity,
+				operationTypeExistence,
 				scalarLeaves,
 				selectionUnambiguity,
 				subscriptionRootFieldExclusivity,

@@ -18,6 +18,12 @@ import kotlin.test.assertEquals
 //
 // Every fixture uses the `execute(document: GDocument)` overload on purpose. The `documentSource`
 // overloads validate, which would turn these into request errors instead.
+//
+// These are `CollectFields()`'s "if no such fragment exists, continue" and "if DoesFragmentTypeApply is
+// false, continue" clauses, plus `ExecuteCollectedFields()`'s "if fieldType is defined" guard — the unknown
+// field is the one that reaches the latter.
+// https://spec.graphql.org/draft/#CollectFields()
+// https://spec.graphql.org/draft/#ExecuteCollectedFields()
 class SkippedSelectionTests {
 
 	private data class ObjData(val dummy: String = "")

@@ -24,6 +24,9 @@ private fun messagesForValue(schema: GSchema, typeName: String, literal: String)
 	schema.validateValue(value = GValue.parse(literal).valueOrThrow(), typeRef = GTypeRef(typeName)).map { it.message }
 
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+// https://spec.graphql.org/draft/#sec-Enums.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
 class SchemaValidationShadowedMemberTests {
 
 	// The violation only the later duplicate carries: the shadowed `a: String` satisfies the interface, `a: Int`

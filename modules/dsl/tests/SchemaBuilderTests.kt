@@ -568,6 +568,47 @@ class SchemaBuilderTests {
 		)
 	}
 
+	// The draft's `DirectiveDefinition` production carries a `DirectivesConst?` slot, so the builder for one exposes
+	// the same `deprecated()` and `directive()` every other described definition does.
+	// https://spec.graphql.org/draft/#DirectiveDefinition
+	@Test
+	fun directiveDefinition_withDeprecationAndDirective() {
+		val schema = GraphQL.schema {
+			Query {
+				field("dummy" of String)
+			}
+
+			Directive("marker") {
+				on(DIRECTIVE_DEFINITION)
+			}
+
+			Directive("legacy") {
+				on(FIELD_DEFINITION)
+
+				deprecated("Use @modern")
+				directive("marker")
+			}
+		}
+
+		assertEquals(
+			actual = schema.directiveDefinition("legacy")?.directives?.map { it.name },
+			expected = listOf("deprecated", "marker"),
+		)
+
+		assertEquals(
+			actual = schema.toString(),
+			expected = """
+				directive @marker on DIRECTIVE_DEFINITION
+
+				directive @legacy @deprecated(reason: "Use @modern") on FIELD_DEFINITION
+
+				type Query {
+					dummy: String
+				}
+			""".trimIndent(),
+		)
+	}
+
 	@Test
 	fun nonNullAndListTypeWrappers() {
 		val schema = GraphQL.schema {
@@ -828,7 +869,7 @@ class SchemaBuilderTests {
 		assertEquals(actual = userType.directives.size, expected = 1)
 		assertEquals(actual = userType.directives[0].name, expected = "cacheControl")
 		assertEquals(actual = userType.directives[0].arguments[0].name, expected = "maxAge")
-		assertEquals(actual = (userType.directives[0].arguments[0].value as GIntValue).value, expected = 300)
+		assertEquals(actual = (userType.directives[0].arguments[0].value as GIntValue).value, expected = "300")
 	}
 
 	@Test

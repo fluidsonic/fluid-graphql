@@ -19,6 +19,7 @@ import kotlin.test.assertTrue
 private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErrorsOrThrow()
 
 // https://spec.graphql.org/draft/#sec-Names.Reserved-Names
+// https://spec.graphql.org/draft/#sec-Introspection.Reserved-Names
 class SchemaValidationNameTests {
 
 	@Test
@@ -38,6 +39,18 @@ class SchemaValidationNameTests {
 		assertEquals(
 			actual = schema.validate().map { it.message },
 			expected = listOf("Name \"__a\" must not begin with \"__\", which is reserved by GraphQL introspection."),
+		)
+	}
+
+	// §3.7.5 requirement 5 — the reserved-name ban for an *interface* field's argument.
+	// https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+	@Test
+	fun reservedInterfaceFieldArgumentName_failsValidation() {
+		val schema = schemaOf("type Query { x: Int } interface I { a(__b: Int): Int }")
+
+		assertEquals(
+			actual = schema.validate().map { it.message },
+			expected = listOf("Name \"__b\" must not begin with \"__\", which is reserved by GraphQL introspection."),
 		)
 	}
 

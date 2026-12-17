@@ -51,6 +51,101 @@ class ObjectFieldExistenceRuleTest {
 		)
 	}
 
+	// Moved here from `ArgumentExistenceRuleTest` when §5.4.1's rule stopped duplicating §5.6.2: this rule is the one
+	// that owns an input object's field names.
+	@Test
+	fun testAcceptsKnownInputField() {
+		assertValidationRule(
+			rule = ::ObjectFieldExistenceRule,
+			errors = emptyList(),
+			document = """
+				|{
+				|   id(input: { argument: "value" }) @include(if: true)
+				|}
+			""",
+			schema = """
+				|input Input { argument: String }
+				|type Query {
+				|   id(input: Input): ID
+				|}
+			""",
+		)
+	}
+
+	@Test
+	fun testIgnoresObjectValueFieldsOfScalar() {
+		assertValidationRule(
+			rule = ::ObjectFieldExistenceRule,
+			errors = emptyList(),
+			document = """
+				|{
+				|   id(input: { scalar: { doesNotExist: true } })
+				|}
+			""",
+			schema = """
+				|input Input { scalar: Scalar }
+				|scalar Scalar
+				|type Query {
+				|   id(input: Input): ID
+				|}
+			""",
+		)
+	}
+
+	// A directive's input object argument is reached the same way a field's is.
+	@Test
+	fun testRejectsUnknownInputField() {
+		assertValidationRule(
+			rule = ::ObjectFieldExistenceRule,
+			errors = listOf(
+				"""
+					Unknown field 'noSuchArgument' for input object type 'Input'.
+
+					<document>:2:16
+					1 | {
+					2 |    id(input: { noSuchArgument: "value" }) @foo(input: { bar: 2 })
+					  |                ^
+					3 | }
+
+					<document>:2:7
+					1 | scalar Scalar
+					2 | input Input { scalar: Scalar }
+					  |       ^
+					3 | type Query {
+				""",
+				"""
+					Unknown field 'bar' for input object type 'Input'.
+
+					<document>:2:57
+					1 | {
+					2 |    id(input: { noSuchArgument: "value" }) @foo(input: { bar: 2 })
+					  |                                                         ^
+					3 | }
+
+					<document>:2:7
+					1 | scalar Scalar
+					2 | input Input { scalar: Scalar }
+					  |       ^
+					3 | type Query {
+				""",
+			),
+			document = """
+				|{
+				|   id(input: { noSuchArgument: "value" }) @foo(input: { bar: 2 })
+				|}
+			""",
+			schema = """
+				|scalar Scalar
+				|input Input { scalar: Scalar }
+				|type Query {
+				|   id(input: Input): ID
+				|}
+				|
+				|directive @foo(input: Input) on FIELD
+			""",
+		)
+	}
+
 	@Test
 	fun testRejectsFieldNamesThatDontExist() {
 		assertValidationRule(

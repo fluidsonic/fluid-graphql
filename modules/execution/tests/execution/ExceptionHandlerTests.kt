@@ -3,6 +3,7 @@ package testing
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GError
 import io.fluidsonic.graphql.GExecutor
+import io.fluidsonic.graphql.GFieldSelection
 import io.fluidsonic.graphql.GPath
 import io.fluidsonic.graphql.GResult
 import io.fluidsonic.graphql.GRootResolver
@@ -12,6 +13,7 @@ import io.fluidsonic.graphql.coerceInputLiteral
 import io.fluidsonic.graphql.coerceInputValue
 import io.fluidsonic.graphql.coerceOutputValue
 import io.fluidsonic.graphql.default
+import io.fluidsonic.graphql.mapErrors
 import io.fluidsonic.graphql.resolve
 import io.fluidsonic.graphql.schema
 import io.fluidsonic.graphql.type
@@ -75,8 +77,9 @@ class ExceptionHandlerTests {
 				value = mapOf("foo" to null, "bar" to null, "baz" to "success"),
 				errors = listOf(testError1, testError2.copy(path = GPath.ofName("bar"))),
 			),
-			actual = result,
+			actual = result.withoutErrorNodes(),
 		)
+		assertEquals(actual = result.erroredFieldNames(), expected = listOf(listOf("foo"), listOf("bar")))
 	}
 
 	@Test
@@ -141,8 +144,9 @@ class ExceptionHandlerTests {
 				// coercers fail at a response field.
 				errors = listOf(testError1, testError2.copy(path = GPath.ofName("bar"))),
 			),
-			actual = result,
+			actual = result.withoutErrorNodes(),
 		)
+		assertEquals(actual = result.erroredFieldNames(), expected = listOf(listOf("foo"), listOf("bar")))
 	}
 
 	@Test
@@ -207,8 +211,9 @@ class ExceptionHandlerTests {
 				value = mapOf("foo" to null, "bar" to null, "baz" to "success"),
 				errors = listOf(testError1, testError2.copy(path = GPath.ofName("bar"))),
 			),
-			actual = result,
+			actual = result.withoutErrorNodes(),
 		)
+		assertEquals(actual = result.erroredFieldNames(), expected = listOf(listOf("foo"), listOf("bar")))
 	}
 
 	@Test
@@ -415,6 +420,14 @@ class ExceptionHandlerTests {
 
 		assertEquals(expected = testException, actual = thrownException)
 	}
+
+	// The executor stamps the failing field selection onto an error that carries no location of its own, so the
+	// response can report `locations`. That node is asserted separately from the errors themselves, because a
+	// `GFieldSelection` parsed out of the document is impractical to spell in an expectation.
+	// https://spec.graphql.org/draft/#sec-Errors.Error-Result-Format
+	private fun <Value> GResult<Value>.withoutErrorNodes() = mapErrors { errors -> errors.map { it.copy(nodes = emptyList()) } }
+
+	private fun GResult<*>.erroredFieldNames() = errors.map { error -> error.nodes.map { (it as GFieldSelection).name } }
 
 	private class TestException(val number: Int) : RuntimeException() {
 

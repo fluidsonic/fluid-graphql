@@ -32,6 +32,7 @@ class BuiltinDirectiveValidationTests {
 	}
 
 	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type
 	@Test
 	fun testOneOfInputObject_rejectsMultipleFields() {
 		assertValidationRule(

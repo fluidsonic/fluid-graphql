@@ -7,6 +7,7 @@ import io.fluidsonic.graphql.GSchema
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // These tests deliberately use the `execute(document: GDocument)` overload, which does not validate,
 // so that they exercise input coercion itself rather than the validation rules.
@@ -153,6 +154,88 @@ class OneOfDirectiveCoercionTests {
 		assertCoercionSuccess(document = "{ plain(input: { a: 1, b: 2 }) }", expected = mapOf("plain" to "resolved"))
 	}
 
+	// §3.10's inherited clause, which a `@oneOf` type is not exempt from: an entry naming no field of the type is an
+	// error. Before `NodeInputConverter.rejectUnknownFields` landed the literal path silently dropped it and answered
+	// `data={field=resolved}` with a coerced `{input={}}` — the red was observed on the equivalent plain-input shape
+	// in InputObjectCoercionTableTests, which is the same code path.
+	// https://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
+	@Test
+	fun testLiteral_rejectsOnlyUnknownField() = runTest {
+		val result = executor().execute(GDocument.parse("{ field(input: { zzz: 1 }) }").valueOrThrow())
+
+		assertEquals(actual = result.errors.size, expected = 1, message = "expected exactly one error but got: ${result.errors}")
+		assertEquals(actual = result.errors.single().isRequestError, expected = false)
+		assertTrue(
+			"'zzz'" in result.errors.single().message,
+			"expected the message to name the unknown field 'zzz' but got: ${result.errors.single().message}",
+		)
+	}
+
+	// Example № 87's `{ a: 456, b: "xyz" }` row. Exactly ONE error, and it is the OneOf message rather than the
+	// mistyped-field one: §3.10.4.1 orders the exactly-one check "prior to construction of the coerced map", so the
+	// violation is found before `a`'s value is ever coerced.
+	//
+	// graphql@17.0.2's coercion instead reports `at .a: String cannot represent a non string value: 456` first;
+	// fluid follows the specification's own table here. Regression pin against reordering the two checks.
+	@Test
+	fun testLiteral_rejectsTwoFieldsWithWrongTypes() = runTest {
+		assertCoercionError(
+			document = """{ typed(input: { a: 456, b: "xyz" }) }""",
+			expectedError = """
+				Within OneOf Input Object type "TypedOneOfInput", exactly one field must be specified, and the value for that field must be non-null.
+
+				<document>:1:16
+				1 | { typed(input: { a: 456, b: "xyz" }) }
+				  |                ^
+			""",
+		)
+	}
+
+	@Test
+	fun testLiteral_rejectsOneFieldPlusExplicitNull() = runTest {
+		assertCoercionError(
+			document = """{ typed(input: { a: "abc", b: null }) }""",
+			expectedError = """
+				Within OneOf Input Object type "TypedOneOfInput", exactly one field must be specified, and the value for that field must be non-null.
+
+				<document>:1:16
+				1 | { typed(input: { a: "abc", b: null }) }
+				  |                ^
+			""",
+		)
+	}
+
+	// Two entries are written, so the exactly-one check fails on the *literal* before either value is looked at —
+	// which is why this is the shared OneOf message and not the variable-runtime-value wording upstream emits here.
+	@Test
+	fun testLiteral_rejectsOneFieldPlusUnprovidedVariable() = runTest {
+		assertCoercionError(
+			document = "query q(${'$'}b: Int) { typed(input: { a: \"abc\", b: ${'$'}b }) }",
+			expectedError = """
+				Within OneOf Input Object type "TypedOneOfInput", exactly one field must be specified, and the value for that field must be non-null.
+
+				<document>:1:33
+				1 | query q(${'$'}b: Int) { typed(input: { a: "abc", b: ${'$'}b }) }
+				  |                                 ^
+			""",
+		)
+	}
+
+	@Test
+	fun testLiteral_rejectsTwoVariablesWithOneProvided() = runTest {
+		assertCoercionError(
+			document = "query q(${'$'}a: String, ${'$'}b: Int) { typed(input: { a: ${'$'}a, b: ${'$'}b }) }",
+			variableValues = mapOf("a" to "abc"),
+			expectedError = """
+				Within OneOf Input Object type "TypedOneOfInput", exactly one field must be specified, and the value for that field must be non-null.
+
+				<document>:1:45
+				1 | query q(${'$'}a: String, ${'$'}b: Int) { typed(input: { a: ${'$'}a, b: ${'$'}b }) }
+				  |                                             ^
+			""",
+		)
+	}
+
 	private suspend fun assertCoercionError(document: String, variableValues: Map<String, Any?> = emptyMap(), expectedError: String) {
 		val result = executor().execute(GDocument.parse(document).valueOrThrow(), variableValues = variableValues)
 
@@ -186,6 +269,13 @@ class OneOfDirectiveCoercionTests {
 			|   a: Int
 			|}
 			|
+			|# A separately typed OneOf input so that the mistyped-value rows are expressible without touching the
+			|# message-exact fixtures above.
+			|input TypedOneOfInput @oneOf {
+			|   a: String
+			|   b: Int
+			|}
+			|
 			|input PlainInput {
 			|   a: Int
 			|   b: Int
@@ -194,6 +284,7 @@ class OneOfDirectiveCoercionTests {
 			|type Query {
 			|   field(input: OneOfInput): String
 			|   singleOneOf(input: SingleOneOfInput): String
+			|   typed(input: TypedOneOfInput): String
 			|   plain(input: PlainInput): String
 			|}
 			""".trimMargin(),

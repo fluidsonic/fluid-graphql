@@ -11,6 +11,9 @@ Contracts that hold for `Printer`:
 - An enum where any value has a description prints blank lines between ALL its values; directives alone do NOT trigger this (`writeEnumValueDefinitions` in `modules/language/sources/printing/Printer.kt` checks descriptions only). `SchemaPrinter` never does this.
 - Object values in documents print multiline, one field per line, with a comma ending every line except the last; list values print inline.
 - Field arguments carrying descriptions print multiline with the description above the argument. More than three arguments also forces the multiline form even without descriptions (`writeArgumentDefinitions` in `Printer.kt`) — `SchemaPrinter` wraps only for descriptions.
+- A field whose description is present — or whose immediate neighbour on either side has one — gets a blank line before it, so one described field spaces out its neighbours too (`writeFieldDefinitions` in `Printer.kt`). `SchemaPrinter` does not do this.
+- A block-string description emits its closing `"""` and nothing more; the newline after it belongs to each of the 14 description call sites. `writeNode(value: GStringValue)` must not add one, because the same function prints a block string in argument *value* position, where a newline would be wrong.
+- The separating space before a braced block belongs inside the block writer, after its emptiness guard — `writeFieldDefinitions`, `writeInputObjectTypeArguments` and `writeEnumValueDefinitions` all do this. A caller that writes the space itself leaves trailing whitespace whenever the block is absent (`enum Foo @d ` was exactly that bug).
 
 **A round-trip test cannot catch a spacing defect.** `PrinterTests.testRoundtripKitchenSinkSchema` parses, prints, re-parses and compares with `equalsNode` — GraphQL ignores whitespace *between* tokens, so `schema  @onSchema` round-trips green. Every whitespace fix needs an exact-string assertion next to it.
 

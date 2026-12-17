@@ -6,6 +6,12 @@ package io.fluidsonic.graphql
  * Locations are divided into executable (applied to operations/fragments/fields) and
  * type system (applied to schema definitions) categories.
  */
+// This enum IS §3.13's `DirectiveLocation` enumeration; the two halves named in the KDoc are its
+// `ExecutableDirectiveLocation` and `TypeSystemDirectiveLocation` productions.
+// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#DirectiveLocation
+// https://spec.graphql.org/draft/#ExecutableDirectiveLocation
+// https://spec.graphql.org/draft/#TypeSystemDirectiveLocation
 public enum class GDirectiveLocation {
 
 	ARGUMENT_DEFINITION,
@@ -40,6 +46,8 @@ public enum class GDirectiveLocation {
 			is GInputObjectArgumentDefinition -> INPUT_FIELD_DEFINITION // Must be checked before superclass 'GArgumentDefinition'.
 
 			is GArgumentDefinition -> ARGUMENT_DEFINITION
+			is GDirectiveDefinition -> DIRECTIVE_DEFINITION
+			is GDirectiveExtension -> DIRECTIVE_DEFINITION
 			is GEnumType -> ENUM
 			is GEnumTypeExtension -> ENUM
 			is GEnumValueDefinition -> ENUM_VALUE
@@ -70,7 +78,6 @@ public enum class GDirectiveLocation {
 
 			is GArgument,
 			is GDirective,
-			is GDirectiveDefinition,
 			is GDocument,
 			is GName,
 			is GOperationTypeDefinition,

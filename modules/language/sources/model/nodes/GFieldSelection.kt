@@ -6,6 +6,8 @@ package io.fluidsonic.graphql
  * The [alias] overrides the response key; if absent, [name] is used as the response key.
  * Leaf fields have no [selectionSet]; object/interface/union fields have one.
  */
+// https://spec.graphql.org/draft/#sec-Language.Fields
+// https://spec.graphql.org/draft/#sec-Field-Alias
 public class GFieldSelection(
 	name: GName,
 	public val selectionSet: GSelectionSet? = null,

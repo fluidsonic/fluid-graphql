@@ -9,9 +9,15 @@ package io.fluidsonic.graphql
  *
  * Name validation functions follow the GraphQL October 2021 specification.
  */
+// The five `directive @…` declarations below are Appendix D's, transcribed with its argument types, defaults and
+// location lists.
 // https://spec.graphql.org/draft/
+// https://spec.graphql.org/draft/#sec-Appendix-Type-System-Definitions
 public object GLanguage {
 
+	// The three names below are the specification's default root operation type names, which a document may rely on
+	// instead of writing a schema definition.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types.Default-Root-Operation-Type-Names
 	/** Default conventional root type name for query operations. */
 	public const val defaultQueryTypeName: String = "Query"
 
@@ -24,7 +30,6 @@ public object GLanguage {
 	private const val introspectionNamePrefix = "__"
 	private val nameRegex = Regex("[_A-Za-z][_0-9A-Za-z]*")
 
-	// FIXME add default directives to schemas
 	/** The built-in `@deprecated` directive for marking schema elements as no longer supported. */
 	public val defaultDeprecatedDirective: GDirectiveDefinition = GDirectiveDefinition(
 		name = "deprecated",
@@ -39,8 +44,10 @@ public object GLanguage {
 		),
 		description = "Marks an element of a GraphQL schema as no longer supported.",
 		// https://spec.graphql.org/draft/#sec--deprecated
-		// Note that DIRECTIVE_DEFINITION is unreachable through SDL because the grammar has no
-		// directives slot on a directive definition. It is still part of the specified locations.
+		// DIRECTIVE_DEFINITION is a real location: the draft's `DirectiveDefinition` production carries a
+		// `DirectivesConst` slot and `GDirectiveDefinition` carries the directives, which is what lets
+		// `__Directive.isDeprecated` answer. The parser accepts that slot, so `directive @a @deprecated on FIELD`
+		// can be written in SDL as well as built from AST nodes.
 		locations = setOf(
 			GDirectiveLocation.FIELD_DEFINITION,
 			GDirectiveLocation.ARGUMENT_DEFINITION,
@@ -51,6 +58,7 @@ public object GLanguage {
 	)
 
 	/** The built-in `@include(if: Boolean!)` directive for conditionally including a field or fragment. */
+	// https://spec.graphql.org/draft/#sec--include
 	public val defaultIncludeDirective: GDirectiveDefinition = GDirectiveDefinition(
 		name = "include",
 		argumentDefinitions = listOf(
@@ -85,6 +93,7 @@ public object GLanguage {
 	)
 
 	/** The built-in `@skip(if: Boolean!)` directive for conditionally skipping a field or fragment. */
+	// https://spec.graphql.org/draft/#sec--skip
 	public val defaultSkipDirective: GDirectiveDefinition = GDirectiveDefinition(
 		name = "skip",
 		argumentDefinitions = listOf(
@@ -103,6 +112,7 @@ public object GLanguage {
 	)
 
 	/** The built-in `@specifiedBy(url: String!)` directive for linking a custom scalar to its specification. */
+	// https://spec.graphql.org/draft/#sec--specifiedBy
 	public val defaultSpecifiedByDirective: GDirectiveDefinition = GDirectiveDefinition(
 		name = "specifiedBy",
 		argumentDefinitions = listOf(
@@ -146,9 +156,14 @@ public object GLanguage {
 	 * Returns `true` if [name] is a valid GraphQL fragment name.
 	 *
 	 * Fragment names must be valid identifiers, must not start with `__`, and must not be `on`.
+	 *
+	 * The `__` prohibition goes beyond the specification, which reserves that prefix only for names *within a
+	 * type system* — `FragmentName` is `Name but not "on"`, and graphql-js accepts `fragment __private on Query`
+	 * without complaint. Only the dsl builders consult this function, so a parsed or validated document is
+	 * unaffected: the restriction stops a fragment name that could never be introspected from being *written*
+	 * through the builders, and nothing else.
 	 */
 	// https://spec.graphql.org/draft/#sec-Language.Fragments
-	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidFragmentName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		name != "on" &&
 		isValidName(name)
@@ -196,6 +211,7 @@ public object GLanguage {
 	 * This is the base check used by all the more specific `isValid*` functions.
 	 */
 	// https://spec.graphql.org/draft/#Name
+	// https://spec.graphql.org/draft/#sec-Names
 	public fun isValidName(name: String): Boolean = nameRegex matches name
 
 	/**
@@ -203,7 +219,7 @@ public object GLanguage {
 	 *
 	 * Type names must be valid identifiers and must not start with `__` (reserved for introspection).
 	 */
-	// https://spec.graphql.org/draft/#TypeDefinition
+	// https://spec.graphql.org/draft/#Name
 	// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
 	public fun isValidTypeName(name: String): Boolean = !name.startsWith(introspectionNamePrefix) &&
 		isValidName(name)
@@ -215,6 +231,8 @@ public object GLanguage {
  * Single source for [GLanguage.isReservedTypeName] and for the [GSchema] factory's own check, so the
  * predicate a caller consults and the rule the factory enforces cannot drift apart.
  */
+// This set is the specification's own enumeration of the built-in scalars.
+// https://spec.graphql.org/draft/#sec-Scalars.Built-in-Scalars
 internal val builtinScalarTypeNames: Set<String> = setOf("Boolean", "Float", "ID", "Int", "String")
 
 /**

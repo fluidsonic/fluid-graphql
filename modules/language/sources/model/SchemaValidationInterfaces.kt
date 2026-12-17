@@ -12,6 +12,9 @@ package io.fluidsonic.graphql
  * already refuses — so reporting it here would double up on it.
  */
 // https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+// https://spec.graphql.org/draft/#sec-Object-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
 internal fun <TypeT> validateInterfaces(
 	schema: GSchema,
 	type: TypeT,
@@ -62,8 +65,18 @@ internal fun <TypeT> validateInterfaces(
  *
  * An interface that [interfaceType] implements and that *is* [type] cannot be declared at all — doing so would
  * close a loop — so that case gets its own message rather than a demand [type] could not satisfy.
+ *
+ * [type] is an object type *or an interface type*: an interface implementing an interface owes the same transitive
+ * declarations and the same field set, and this is where both obligations are checked for either kind.
+ *
+ * Because [type] is the merged type, an obligation a base definition leaves to one of its extensions counts as met,
+ * and an interface a base and an extension both declare is seen twice and reported by [validateInterfaces].
  */
 // https://spec.graphql.org/draft/#sec-Interfaces.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interfaces.Interfaces-Implementing-Interfaces
+// https://spec.graphql.org/draft/#sec-Object-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#IsValidImplementation()
 private fun <TypeT> validateDeclaredInterface(
 	schema: GSchema,
 	type: TypeT,
@@ -123,6 +136,11 @@ private fun <TypeT> validateDeclaredInterface(
  * double up on it.
  */
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#IsValidImplementation()
+// The `!actualType.isSubtypeOf(expectedType)` test below is the call site of both of these — `GType.isSubtypeOf` is
+// `IsSubType()`, and applying it to a field type is exactly what `IsValidImplementationFieldType()` specifies.
+// https://spec.graphql.org/draft/#IsValidImplementationFieldType()
+// https://spec.graphql.org/draft/#IsSubType()
 private fun validateImplementingField(
 	schema: GSchema,
 	type: GNamedType,
@@ -178,6 +196,7 @@ private fun validateImplementingField(
  * A type reference that does not resolve is skipped, as in [validateImplementingField].
  */
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#IsValidImplementation()
 private fun validateImplementingFieldArguments(
 	schema: GSchema,
 	type: GNamedType,
@@ -229,6 +248,7 @@ private fun validateImplementingFieldArguments(
  * A type reference that does not resolve is skipped, as in [validateImplementingField].
  */
 // https://spec.graphql.org/draft/#sec-Objects.Type-Validation
+// https://spec.graphql.org/draft/#IsValidImplementation()
 private fun validateAdditionalFieldArguments(
 	schema: GSchema,
 	type: GNamedType,

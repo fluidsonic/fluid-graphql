@@ -13,7 +13,7 @@ package io.fluidsonic.graphql
  *
  * @see GSchema.parse
  */
-// https://spec.graphql.org/draft/#sec-Schema-Introspection
+// https://spec.graphql.org/draft/#sec-Schema
 public class GSchema internal constructor(
 	public val directiveDefinitions: List<GDirectiveDefinition>,
 	public val document: GDocument,
@@ -46,6 +46,8 @@ public class GSchema internal constructor(
 		val referencedNames = referencedTypeNames(types = types + introspectionTypes, directiveDefinitions = directiveDefinitions)
 
 		types.filterNot { it.name in builtinScalarTypeNames || it.name in introspectionTypeNames } +
+			// A referenced built-in scalar must be included and an unreferenced one must not.
+			// https://spec.graphql.org/draft/#sec-Scalars.Built-in-Scalars
 			GType.defaultTypes().filter { it.name in referencedNames } +
 			introspectionTypes
 	}
@@ -119,6 +121,8 @@ public class GSchema internal constructor(
 	 *
 	 * For a [GObjectType], returns a list containing only that type itself.
 	 * For a [GInterfaceType] or [GUnionType], returns the object types that implement or belong to it.
+	 *
+	 * https://spec.graphql.org/draft/#GetPossibleTypes()
 	 */
 	public fun getPossibleTypes(type: GCompositeType): List<GObjectType> = if (type is GObjectType) {
 		listOf(type)

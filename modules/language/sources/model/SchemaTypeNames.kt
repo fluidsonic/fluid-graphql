@@ -28,6 +28,9 @@ internal fun validateTypeName(type: GNamedType, declaredNames: MutableSet<String
 		GLanguage.isValidIntrospectionName(type.name) ->
 			"Name \"${type.name}\" must not begin with \"__\", which is reserved by GraphQL introspection."
 
+		// This enforces "a service must not include a type called `Int` and use it to represent anything else".
+		// https://spec.graphql.org/draft/#sec-Scalars.Built-in-Scalars
+		//
 		// Deliberately stricter than graphql-js, which discards an SDL redefinition silently and throws
 		// programmatically only for the built-ins its introspection types happen to make reachable.
 		type.name in builtinScalarTypeNames ->

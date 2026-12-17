@@ -62,13 +62,26 @@ internal object NodeInputConverter {
 		else -> coerceValueWithCoercer(coercer = coercer as GInputLiteralCoercer<Any?>, context = context)
 	}
 
+	// Iterating `type.argumentDefinitions` and looking each name up in the literal — rather than iterating
+	// `value.arguments` — is what makes the literal's field order unobservable: the coerced map is keyed in
+	// declaration order no matter how the fields were written.
 	// https://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Input-Object-Values.Input-Object-Fields-Are-Unordered
+	// https://spec.graphql.org/draft/#sec-Input-Object-Values.Semantics
 	@Suppress("UNCHECKED_CAST")
 	private fun coerceValueForInputObject(value: GValue, type: GInputObjectType, context: Context): Any? = when (value) {
 		is GObjectValue -> {
-			if (type.directive(GLanguage.defaultOneOfDirective.name) !== null) {
+			val isOneOf = type.directive(GLanguage.defaultOneOfDirective.name) !== null
+
+			// First, because §3.10.4.1 requires the exactly-one check "prior to construction of the coerced map" —
+			// which is what makes Example № 87's `{ a: 456, b: "xyz" }` row a OneOf violation rather than a field
+			// coercion failure, where upstream reports the mistyped field instead.
+			if (isOneOf) {
 				coerceOneOfValue(value = value, type = type, context = context)
 			}
+
+			rejectUnknownFields(value = value, type = type, context = context)
 
 			type.argumentDefinitions
 				.associate { argumentDefinition ->
@@ -91,6 +104,18 @@ internal object NodeInputConverter {
 				}
 				.filterValues { it != NoValue }
 				.let { argumentValues ->
+					// §3.10.4.1's *second* requirement: "the resulting coerced map must have exactly one entry, whose
+					// value is not null." Distinct from the pre-construction check above, and reachable only when a
+					// field's own coercion turns a written, non-null value into `null` — which a custom
+					// `coerceInputLiteral` can do. `VariableInputConverter` runs the same check on its path.
+					// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
+					if (isOneOf) {
+						val argumentValue = argumentValues.entries.singleOrNull()
+						if (argumentValue === null || argumentValue.value === null) {
+							oneOfViolation(message = oneOfViolationMessage(typeName = type.name), value = value, context = context)
+						}
+					}
+
 					when (val coercer = type.inputLiteralCoercer) {
 						null -> argumentValues
 						else -> coerceValueWithCoercer(
@@ -104,6 +129,42 @@ internal object NodeInputConverter {
 		else -> context.invalid()
 	}
 
+	/**
+	 * Reports the first entry of [value] naming no field of [type].
+	 *
+	 * "The unordered map must not contain any entries with names not defined by a field of this input object type,
+	 * otherwise a request error must be raised." Stated of the coerced input, so it holds for a literal exactly as it
+	 * does for a variable's runtime map — the walk below iterates the *type's* fields and looks each one up in the
+	 * literal, so it can never see an entry the type does not define.
+	 *
+	 * Worded identically to [VariableInputConverter]'s pass over a runtime map, so the two paths agree. Unlike that
+	 * one this reports only the first offender rather than collecting every sibling, because this converter has no
+	 * error-collection channel: [Context.invalid] throws.
+	 */
+	// https://spec.graphql.org/draft/#sec-Input-Objects.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
+	private fun rejectUnknownFields(value: GObjectValue, type: GInputObjectType, context: Context) {
+		val definedFieldNames = type.argumentDefinitions.mapTo(mutableSetOf()) { it.name }
+
+		for (argument in value.arguments) {
+			if (argument.name in definedFieldNames) {
+				continue
+			}
+
+			context.invalid(
+				details = "unknown field '${argument.name}'; valid fields: ${definedFieldNames.sorted().joinToString(separator = ", ")}",
+			)
+		}
+	}
+
+	/**
+	 * Reports [value] if it does not write exactly one non-null field of [type].
+	 *
+	 * §3.10.4.1 states two requirements, and this is the first: the check happens "prior to construction of the
+	 * coerced map", over the literal as written. The second — that the *resulting coerced map* have exactly one
+	 * non-null entry — is checked in [coerceValueForInputObject] after the map has been built, because a field's own
+	 * coercion can still turn a written, non-null value into `null`.
+	 */
 	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
 	private fun coerceOneOfValue(value: GObjectValue, type: GInputObjectType, context: Context) {
 		val field = value.arguments.distinctBy { it.name }.singleOrNull()
@@ -139,7 +200,12 @@ internal object NodeInputConverter {
 		nodes = listOf(value),
 	).throwException()
 
+	// A list element has no name it could be absent under, so the absence `coerceVariableValue` reports for an
+	// unprovided variable becomes a null *element* here rather than shrinking the list. graphql-js does the same:
+	// `[$x]` with `$x` unprovided coerces to `[null]`, not to `[]`.
+	// The `elements.map` below *is* the section's append loop: one coerced entry per literal element, in source order.
 	// https://spec.graphql.org/draft/#sec-List.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-List-Value.Semantics
 	private fun coerceValueForList(value: GValue, type: GListType, context: Context): List<Any?> = when (value) {
 		is GListValue -> value.elements.map { element ->
 			convertValue(
@@ -147,11 +213,13 @@ internal object NodeInputConverter {
 					type = type.elementType,
 					value = element,
 				),
-			)
+			).nullIfAbsent()
 		}
 
-		else -> listOf(convertValue(context = context.copy(type = type.elementType)))
+		else -> listOf(convertValue(context = context.copy(type = type.elementType)).nullIfAbsent())
 	}
+
+	private fun Any?.nullIfAbsent(): Any? = takeUnless { it === NoValue }
 
 	// https://spec.graphql.org/draft/#sec-Non-Null.Input-Coercion
 	@Suppress("UNUSED_PARAMETER")
@@ -178,6 +246,9 @@ internal object NodeInputConverter {
 		coercer.coerceInputLiteral(context.value)
 	}
 
+	// The coerced map is keyed by iterating `definitions` and looking each argument up by name, so the syntactic order
+	// of the arguments in the document cannot reach it.
+	// https://spec.graphql.org/draft/#sec-Language.Arguments.Arguments-Are-Unordered
 	fun convertArguments(
 		node: GNode.WithArguments,
 		definitions: Collection<GArgumentDefinition>,
@@ -238,15 +309,35 @@ internal object NodeInputConverter {
 		)
 	}
 
+	// A variable the request did not provide leaves `hasValue` unset, so the entry is *absent* — the same absence an
+	// omitted literal produces — unless a default value stands in for it or the type forbids null. `NoValue` is what
+	// carries that absence: `convertArguments` and `coerceValueForInputObject` both drop it. An explicitly provided
+	// null is a different thing entirely and stays a present null, because `containsKey` answers first — and at a
+	// non-null position it is rejected rather than passed through, exactly as a literal `null` is: §3.12.2's "if the
+	// value is null, throw a field error" does not care whether the null was written or supplied.
+	//
+	// The `containsKey` arm still wins over the argument's default value, which is what keeps an explicitly provided
+	// null from silently falling back to it.
+	// https://spec.graphql.org/draft/#sec-Coercing-Field-Arguments
+	// https://spec.graphql.org/draft/#sec-Non-Null.Input-Coercion
 	private fun coerceVariableValue(value: GVariableRef, context: Context): Any? = when {
-		context.execution.variableValues.containsKey(value.name) ->
-			context.execution.variableValues[value.name]
+		context.execution.variableValues.containsKey(value.name) -> when (val runtimeValue = context.execution.variableValues[value.name]) {
+			// `details` distinguishes this from the unprovided-variable failure below, which `makeValueError` would
+			// otherwise render with the identical message.
+			null -> when (context.type) {
+				is GNonNullType -> context.invalid(details = "the variable is null")
+				else -> null
+			}
+
+			else -> runtimeValue
+		}
+
 		context.argumentDefinition?.defaultValue != null ->
 			coerceValueAbsence(defaultValue = context.argumentDefinition.defaultValue, context = context)
 		context.type is GNonNullType ->
 			context.invalid()
 		else ->
-			null
+			NoValue
 	}
 
 	// The schema or document is broken in a way no client can provoke, so this fails loudly instead of

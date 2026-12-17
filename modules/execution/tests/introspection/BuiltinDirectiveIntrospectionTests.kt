@@ -89,6 +89,66 @@ class BuiltinDirectiveIntrospectionTests {
 		)
 	}
 
+	// "`@deprecated(reason: String = "No longer supported")`" — a bare `@deprecated` therefore carries that reason,
+	// and a client introspecting the schema must see it rather than `null`. The default is read from the schema's own
+	// `@deprecated` definition, so a document redefining it is honoured (see `testDirectiveIntrospection_…Redefined…`).
+	//
+	// graphql@17.0.2 for `type Query { oldField: String @deprecated, newField: String }`:
+	//   [{"name":"oldField","isDeprecated":true,"deprecationReason":"No longer supported"},
+	//    {"name":"newField","isDeprecated":false,"deprecationReason":null}]
+	// https://spec.graphql.org/draft/#sec--deprecated
+	@Test
+	fun testDirectiveIntrospection_bareDeprecatedReportsTheDefaultReason() = runTest {
+		val data = execute(
+			"type Query { oldField: String @deprecated newField: String }",
+			"{ __type(name: \"Query\") { fields(includeDeprecated: true) { name isDeprecated deprecationReason } } }",
+		)
+
+		assertEquals(
+			actual = (assertNotNull(data["__type"] as? Map<*, *>))["fields"],
+			expected = listOf(
+				mapOf("name" to "oldField", "isDeprecated" to true, "deprecationReason" to "No longer supported"),
+				mapOf("name" to "newField", "isDeprecated" to false, "deprecationReason" to null),
+			),
+		)
+	}
+
+	// The enum-value twin. graphql@17.0.2 answers the identical shape for `enum E { A @deprecated, B }`.
+	// https://spec.graphql.org/draft/#sec--deprecated
+	@Test
+	fun testDirectiveIntrospection_bareDeprecatedOnAnEnumValueReportsTheDefaultReason() = runTest {
+		val data = execute(
+			"type Query { e: E } enum E { A @deprecated B }",
+			"{ __type(name: \"E\") { enumValues(includeDeprecated: true) { name isDeprecated deprecationReason } } }",
+		)
+
+		assertEquals(
+			actual = (assertNotNull(data["__type"] as? Map<*, *>))["enumValues"],
+			expected = listOf(
+				mapOf("name" to "A", "isDeprecated" to true, "deprecationReason" to "No longer supported"),
+				mapOf("name" to "B", "isDeprecated" to false, "deprecationReason" to null),
+			),
+		)
+	}
+
+	// A document that redefines `@deprecated` has redefined it, so ITS default is the one that applies. Upstream
+	// disagrees — graphql@17.0.2 answers `"No longer supported"` for the schema below, because it coerces the
+	// directive against the built-in definition regardless of the document. That is the same registered divergence
+	// README.md already records for the required-argument rule; this is its introspection face.
+	// https://spec.graphql.org/draft/#sec--deprecated
+	@Test
+	fun testDirectiveIntrospection_redefinedDeprecatedUsesTheDocumentsDefault() = runTest {
+		val data = execute(
+			"directive @deprecated(reason: String = \"gone away\") on FIELD_DEFINITION type Query { oldField: String @deprecated }",
+			"{ __type(name: \"Query\") { fields(includeDeprecated: true) { name deprecationReason } } }",
+		)
+
+		assertEquals(
+			actual = (assertNotNull(data["__type"] as? Map<*, *>))["fields"],
+			expected = listOf(mapOf("name" to "oldField", "deprecationReason" to "gone away")),
+		)
+	}
+
 	private suspend fun introspectDirectives(schemaSource: String): Map<String, Boolean?> {
 		val data = execute(schemaSource, "{ __schema { directives { name isRepeatable } } }")
 		val schemaData = assertNotNull(data["__schema"] as? Map<*, *>)

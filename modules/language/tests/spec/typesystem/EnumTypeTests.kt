@@ -7,8 +7,9 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-// GraphQL Spec — Enums
+// GraphQL Spec — Enums, and `@deprecated` as it applies to enum values
 // https://spec.graphql.org/draft/#sec-Enums
+// https://spec.graphql.org/draft/#sec--deprecated
 class EnumTypeTests {
 
 	@Test
@@ -80,5 +81,45 @@ class EnumTypeTests {
 		val inactiveValue = enumType.value("INACTIVE")
 		assertNotNull(inactiveValue)
 		assertNotNull(inactiveValue.deprecation)
+	}
+
+	// `EnumValuesDefinition` is optional, so an enum with no values parses; §3.9.1 refuses it later. Today only the
+	// kitchen-sink fixture covers this incidentally.
+	// https://spec.graphql.org/draft/#EnumTypeDefinition
+	@Test
+	fun testAcceptsAnEnumDefinitionWithoutValues() {
+		val result = GSchema.parse(
+			"""
+			enum Foo @d
+			type Query { a: Int }
+			""".trimIndent(),
+		)
+		assertTrue(result.errors.isEmpty(), "Expected no parse errors but got: ${result.errors}")
+
+		val enumType = result.valueOrThrow().resolveType("Foo")
+		assertIs<GEnumType>(enumType)
+		assertTrue(enumType.values.isEmpty(), "Expected no enum values but got: ${enumType.values}")
+		assertEquals(actual = enumType.directives.map { it.name }, expected = listOf("d"))
+	}
+
+	// The `Description?` and `DirectivesConst?` slots of `EnumValueDefinition`, which today the kitchen sink only covers
+	// incidentally.
+	// https://spec.graphql.org/draft/#EnumValueDefinition
+	@Test
+	fun testAcceptsAnEnumValueWithADescriptionAndADirective() {
+		val schema = GSchema.parse(
+			"""
+			enum Foo { "the desc" A @deprecated(reason: "r") }
+			type Query { a: Foo }
+			""".trimIndent(),
+		).valueWithoutErrorsOrThrow()
+
+		val enumType = schema.resolveType("Foo")
+		assertIs<GEnumType>(enumType)
+
+		val value = enumType.values.single()
+		assertEquals(actual = value.name, expected = "A")
+		assertEquals(actual = value.description, expected = "the desc")
+		assertEquals(actual = value.directives.map { it.name }, expected = listOf("deprecated"))
 	}
 }

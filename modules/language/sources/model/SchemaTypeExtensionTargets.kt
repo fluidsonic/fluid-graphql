@@ -16,7 +16,13 @@ package io.fluidsonic.graphql
  *
  * @param typeDefinitionsByName The type definitions the document writes, keyed by the name each declares.
  */
-// https://spec.graphql.org/draft/#sec-Type-System-Extensions
+// https://spec.graphql.org/draft/#sec-Type-Extensions
+// https://spec.graphql.org/draft/#sec-Scalar-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Object-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Interface-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Enum-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 internal fun validateTypeExtensionTarget(typeExtension: GTypeExtension, typeDefinitionsByName: Map<String, GNamedType>, errors: MutableList<GError>) {
 	val definition = typeDefinitionsByName[typeExtension.name]
 	val message = when {
@@ -43,7 +49,9 @@ internal fun validateTypeExtensionTarget(typeExtension: GTypeExtension, typeDefi
  * only through the internal [GSchema] factory, because the public one refuses a definition named after a
  * built-in scalar.
  */
-// https://spec.graphql.org/draft/#sec-Type-System-Extensions
+// https://spec.graphql.org/draft/#sec-Type-Extensions
+// https://spec.graphql.org/draft/#sec-Scalar-Extensions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
 private fun kindMismatchLabel(typeExtension: GTypeExtension, definition: GNamedType): String? = when (typeExtension) {
 	is GEnumTypeExtension -> "non-enum type".takeIf { definition !is GEnumType }
 	is GInputObjectTypeExtension -> "non-input object type".takeIf { definition !is GInputObjectType }

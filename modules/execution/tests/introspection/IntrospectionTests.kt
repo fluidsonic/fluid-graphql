@@ -108,13 +108,14 @@ class IntrospectionTests {
 									"name",
 									"description",
 									"specifiedByURL",
-									"isOneOf",
 									"fields",
 									"interfaces",
 									"possibleTypes",
 									"enumValues",
 									"inputFields",
 									"ofType",
+									// Last, as Appendix D lists it and as graphql@17.0.2 reports it.
+									"isOneOf",
 								),
 							),
 							introspectedType("__Field", fieldNames = listOf("name", "description", "args", "type", "isDeprecated", "deprecationReason")),
@@ -127,7 +128,10 @@ class IntrospectionTests {
 								"__TypeKind",
 								enumValueNames = listOf("SCALAR", "OBJECT", "INTERFACE", "UNION", "ENUM", "INPUT_OBJECT", "LIST", "NON_NULL"),
 							),
-							introspectedType("__Directive", fieldNames = listOf("name", "description", "isRepeatable", "locations", "args")),
+							introspectedType(
+								"__Directive",
+								fieldNames = listOf("name", "description", "isRepeatable", "locations", "args", "isDeprecated", "deprecationReason"),
+							),
 							introspectedType(
 								"__DirectiveLocation",
 								enumValueNames = listOf(

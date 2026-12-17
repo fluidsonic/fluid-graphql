@@ -12,7 +12,7 @@ package io.fluidsonic.graphql
  * Reported into a list rather than thrown, so that the [GSchema] factory throws these together with the other
  * structural problems it finds, the way graphql-js reports them from one throw.
  */
-// https://spec.graphql.org/draft/#sec-Type-System.Directives
+// https://spec.graphql.org/draft/#sec-Schema
 internal fun validateDirectiveName(directiveDefinition: GDirectiveDefinition, declaredNames: MutableSet<String>, errors: MutableList<GError>) {
 	if (!declaredNames.add(directiveDefinition.name)) {
 		errors += GError(

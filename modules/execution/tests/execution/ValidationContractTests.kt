@@ -64,7 +64,7 @@ class ValidationContractTests {
 
 	// A document that fails validation is never executed, so the failure is a request error and the
 	// response must omit the "data" key entirely.
-	// https://spec.graphql.org/draft/#sec-Response
+	// https://spec.graphql.org/draft/#sec-Request-Error-Result
 	@Test
 	fun testStringOverload_reportsValidationFailureAsRequestError() = runTest {
 		val executor = GExecutor.default(schema = schema)

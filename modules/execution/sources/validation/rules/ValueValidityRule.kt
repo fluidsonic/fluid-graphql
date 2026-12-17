@@ -1,6 +1,10 @@
 package io.fluidsonic.graphql
 
 // https://spec.graphql.org/draft/#sec-Values-of-Correct-Type
+// The Explanatory Text names three literal positions — an argument, an input object field, a variable definition's
+// default value. The first and third are the hooks below; the second is reached by `collectValueErrors` recursing
+// into an object value.
+// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type.Explanatory-Text
 internal class ValueValidityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onArgument(argument: GArgument, visit: GValidationVisit) {

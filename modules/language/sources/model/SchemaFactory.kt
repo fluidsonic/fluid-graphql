@@ -33,7 +33,12 @@ internal fun GSchema(document: GDocument, allowsReservedTypeNames: Boolean): GSc
 	val typeSystemDefinitions = document.definitions.filterIsInstance<GTypeSystemDefinition>()
 	val typeSystemExtensions = document.definitions.filterIsInstance<GTypeSystemExtension>()
 
-	val directiveDefinitions = typeSystemDefinitions.filterIsInstance<GDirectiveDefinition>().toMutableList()
+	// Directive extensions merge before the specified directives are added, so that `extend directive @deprecated …`
+	// has nothing to extend and is refused rather than silently extending the library's own definition.
+	val directiveDefinitions = mergeDirectiveExtensions(
+		directiveDefinitions = typeSystemDefinitions.filterIsInstance<GDirectiveDefinition>(),
+		directiveExtensions = typeSystemExtensions.filterIsInstance<GDirectiveExtension>(),
+	).toMutableList()
 
 	// Specified directives are added only when the document does not declare one of the same name.
 	// https://spec.graphql.org/draft/#sec-Type-System.Directives.Built-in-Directives
@@ -64,6 +69,16 @@ internal fun GSchema(document: GDocument, allowsReservedTypeNames: Boolean): GSc
 		typeExtensions = typeSystemExtensions.filterIsInstance<GTypeExtension>(),
 	)
 
+	// This is the "may omit the schema definition" reading rule: with no schema definition present, the conventional
+	// type name stands in, so a plain `type Query { … }` is the query root.
+	//
+	// Deliberate divergence from graphql-js: fluid lets a schema *extension* override the conventional name, whereas
+	// `buildASTSchema` applies the default-name assignment last and so overwrites an extension-declared root whenever
+	// the document has no schema-definition node. `extend schema { query: MyQuery }` alongside a `type Query`
+	// therefore resolves to `MyQuery` here and to `Query` upstream. The specification is silent, and honouring an
+	// explicit declaration over a naming convention is the reading fluid keeps; pinned by
+	// `SchemaDefinitionTests.testSchemaExtensionOverridesTheDefaultRootTypeName`.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types.Default-Root-Operation-Type-Names
 	fun rootTypeRef(operationType: GOperationType, conventionalTypeName: String): GNamedTypeRef? =
 		schemaExtensions.asReversed().firstNotNullOfOrNull { it.operationTypeDefinition(operationType) }?.type
 			?: when (schemaDefinition) {

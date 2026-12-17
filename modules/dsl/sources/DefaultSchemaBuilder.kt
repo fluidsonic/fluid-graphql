@@ -365,12 +365,14 @@ internal class DefaultSchemaBuilder : GSchemaBuilder {
 		fun build() = GDirectiveDefinition(
 			argumentDefinitions = argumentDefinitions as List<GDirectiveArgumentDefinition>,
 			description = description,
+			directives = directives,
 			locations = locations,
 			name = name,
 			extensions = extensions,
 		)
 
 		override val ARGUMENT_DEFINITION get() = Companion.ARGUMENT_DEFINITION
+		override val DIRECTIVE_DEFINITION get() = Companion.DIRECTIVE_DEFINITION
 		override val ENUM get() = Companion.ENUM
 		override val ENUM_VALUE get() = Companion.ENUM_VALUE
 		override val FIELD get() = Companion.FIELD
@@ -410,6 +412,7 @@ internal class DefaultSchemaBuilder : GSchemaBuilder {
 		companion object {
 
 			val ARGUMENT_DEFINITION = DirectiveLocationSetImpl(setOf(GDirectiveLocation.ARGUMENT_DEFINITION))
+			val DIRECTIVE_DEFINITION = DirectiveLocationSetImpl(setOf(GDirectiveLocation.DIRECTIVE_DEFINITION))
 			val ENUM = DirectiveLocationSetImpl(setOf(GDirectiveLocation.ENUM))
 			val ENUM_VALUE = DirectiveLocationSetImpl(setOf(GDirectiveLocation.ENUM_VALUE))
 			val FIELD = DirectiveLocationSetImpl(setOf(GDirectiveLocation.FIELD))

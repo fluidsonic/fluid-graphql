@@ -5,6 +5,7 @@ import kotlin.test.Test
 
 // GraphQL Spec — Variables Are Input Types
 // https://spec.graphql.org/draft/#sec-Variables-Are-Input-Types
+// https://spec.graphql.org/draft/#sec-Variables-Are-Input-Types.Explanatory-Text
 class Sec5_8_2_VariablesAreInputTypesTests {
 
 	@Test
@@ -145,6 +146,97 @@ class Sec5_8_2_VariablesAreInputTypesTests {
 				|type Query { id: ID }
 				|type MyTypeA { name: String }
 				|union MyUnion = MyTypeA
+			""",
+		)
+	}
+
+	// The rendered type keeps its wrappers — upstream renders `Dog!` too. Together with the list case below these
+	// are the only assertions that would catch a regression in the non-null/list unwrapping behind `isInputType`.
+	@Test
+	fun testRejectsNonNullObjectVariableType() {
+		assertValidationRule(
+			rule = ::VariableDefinitionTypeValidityRule,
+			errors = listOf(
+				"""
+					Variable '${'$'}dog' cannot have output type 'Dog!'.
+
+					<document>:1:26
+					1 | query takesDogBang(${'$'}dog: Dog!) { id }
+					  |                          ^
+
+					<document>:2:6
+					1 | type Query { id: ID }
+					2 | type Dog { name: String }
+					  |      ^
+				""",
+			),
+			document = """
+				|query takesDogBang(${'$'}dog: Dog!) { id }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|type Dog { name: String }
+			""",
+		)
+	}
+
+	@Test
+	fun testRejectsListOfInterfaceVariableType() {
+		assertValidationRule(
+			rule = ::VariableDefinitionTypeValidityRule,
+			errors = listOf(
+				"""
+					Variable '${'$'}pets' cannot have output type '[Pet]'.
+
+					<document>:1:29
+					1 | query takesListOfPet(${'$'}pets: [Pet]) { id }
+					  |                             ^
+
+					<document>:2:11
+					1 | type Query { id: ID }
+					2 | interface Pet { name: String }
+					  |           ^
+				""",
+			),
+			document = """
+				|query takesListOfPet(${'$'}pets: [Pet]) { id }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|interface Pet { name: String }
+			""",
+		)
+	}
+
+	// Enum is the one input-type kind the other accepts in this file miss.
+	@Test
+	fun testAcceptsEnumVariableType() {
+		assertValidationRule(
+			rule = ::VariableDefinitionTypeValidityRule,
+			errors = emptyList(),
+			document = """
+				|query Q(${'$'}c: Color) { id }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|enum Color { RED }
+			""",
+		)
+	}
+
+	// Example № 177 / № 178 verbatim.
+	@Test
+	fun testAcceptsListOfNonNullBooleanVariableType() {
+		assertValidationRule(
+			rule = ::VariableDefinitionTypeValidityRule,
+			errors = emptyList(),
+			document = """
+				|query TakesListOfBooleanBang(${'$'}booleans: [Boolean!]) {
+				|   booleanList(booleanListArg: ${'$'}booleans)
+				|}
+			""",
+			schema = """
+				|type Query { booleanList(booleanListArg: [Boolean!]): Boolean }
 			""",
 		)
 	}

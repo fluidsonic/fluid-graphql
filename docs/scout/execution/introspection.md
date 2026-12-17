@@ -8,6 +8,6 @@ The eight introspection types are built by the **language** module (`modules/lan
 
 Only the three meta-fields still carry their resolvers directly (`modules/execution/sources/introspection/Introspection.kt`), because this module creates those nodes itself; `executeIntrospection` injects `__schema` and `__type` on the query root only, `__typename` anywhere.
 
-Deviations from graphql-js: directive `locations` come back alphabetically sorted, and an introspected `defaultValue` is a GraphQL-encoded string. `isOneOf` answers `null` for anything that is not an input object, matching upstream.
+Matching graphql-js: directive `locations` come back in the definition's own source order (§4.2 Stable Ordering), an introspected `defaultValue` is a GraphQL-encoded single-line literal — `GValue.printAsSingleLineLiteral()`, which exposes the language module's internal `SdlTextPrinter` across the module boundary — and `isOneOf` answers `null` for anything that is not an input object. One deliberate deviation remains: `__DirectiveLocation` lists the specification's 20 values where upstream lists 21, adding an experimental `FRAGMENT_VARIABLE_DEFINITION`.
 
 Related: resolver-wiring.md, ../language/builtin-scalar-instances.md, ../spec/spec-citations.md.

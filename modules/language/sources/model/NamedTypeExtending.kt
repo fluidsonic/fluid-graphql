@@ -36,6 +36,7 @@ private fun GEnumType.extendedBy(typeExtension: GEnumTypeExtension): GEnumType =
 	extensions = nodeExtensionsAs(),
 )
 
+// https://spec.graphql.org/draft/#sec-Input-Object-Extensions
 private fun GInputObjectType.extendedBy(typeExtension: GInputObjectTypeExtension): GInputObjectType = GInputObjectType(
 	name = nameNode,
 	argumentDefinitions = argumentDefinitions.replacingByName(typeExtension.argumentDefinitions),
@@ -45,6 +46,7 @@ private fun GInputObjectType.extendedBy(typeExtension: GInputObjectTypeExtension
 	extensions = nodeExtensionsAs(),
 )
 
+// https://spec.graphql.org/draft/#sec-Interface-Extensions
 private fun GInterfaceType.extendedBy(typeExtension: GInterfaceTypeExtension): GInterfaceType = GInterfaceType(
 	name = nameNode,
 	fieldDefinitions = fieldDefinitions.replacingByName(typeExtension.fieldDefinitions),

@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
-// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Type-Existence
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Type-Existence.Formal-Specification
 internal class FragmentTypeConditionExistenceRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {

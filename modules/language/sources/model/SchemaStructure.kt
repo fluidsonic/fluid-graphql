@@ -5,11 +5,15 @@ package io.fluidsonic.graphql
  *
  * A structural problem is one that leaves the document unable to say what one of its own positions means, so no
  * schema can be built from it: a reserved or duplicate type name, a duplicate directive name, a second
- * `schema { … }` definition, an `extend` with nothing to extend, and a type reference naming no definition. All of
- * them report into the one list, so the [GSchema] factory throws every problem the document has rather than the
- * first — which is what `validateSDL` inside graphql-js's `buildSchema` reports, and why the order has to be the
- * document's rather than one group per rule: upstream runs every rule in a single traversal, so a duplicate type name
- * precedes the dangling reference written inside that very definition and follows the one written above it.
+ * `schema { … }` definition, one root operation type kind declared twice, an `extend` with nothing to extend, and a
+ * type reference naming no definition. All of them report into the one list, so the [GSchema] factory throws every
+ * problem the document has rather than the first — which is what `validateSDL` inside graphql-js's `buildSchema`
+ * reports, and why the order has to be the document's rather than one group per rule: upstream runs every rule in a
+ * single traversal, so a duplicate type name precedes the dangling reference written inside that very definition and
+ * follows the one written above it.
+ *
+ * The duplicate-root-operation-type check is the one exception to that order: it needs every schema definition and
+ * extension at once, so it runs after the walk rather than inside it.
  *
  * The nodes are read as written rather than merged. Merging drops an extension of a type nothing defines and replaces
  * a colliding member in place, so a problem written in either would go unseen.
@@ -32,6 +36,10 @@ internal fun validateStructure(document: GDocument, allowsReservedTypeNames: Boo
 	val typeDefinitionsByName = typeDefinitions.associateBy { it.name }
 	val declaredTypeNames = hashSetOf<String>()
 	val declaredDirectiveNames = hashSetOf<String>()
+
+	// Collected up front rather than as the loop goes, because an `extend directive` may precede the definition it
+	// extends — the same reason [typeDefinitionsByName] is built before the loop.
+	val definedDirectiveNames = document.definitions.filterIsInstance<GDirectiveDefinition>().mapTo(hashSetOf()) { it.name }
 	var schemaDefinitionCount = 0
 
 	for (definition in document.definitions) {
@@ -43,6 +51,12 @@ internal fun validateStructure(document: GDocument, allowsReservedTypeNames: Boo
 				validateDirectiveName(directiveDefinition = definition, declaredNames = declaredDirectiveNames, errors = errors)
 				validateTypeReferences(node = definition, definedTypeNames = definedTypeNames, errors = errors)
 			}
+
+			is GDirectiveExtension -> validateDirectiveExtensionTarget(
+				directiveExtension = definition,
+				declaredDirectiveNames = definedDirectiveNames,
+				errors = errors,
+			)
 
 			is GNamedType -> {
 				if (!allowsReservedTypeNames) {
@@ -79,6 +93,14 @@ internal fun validateStructure(document: GDocument, allowsReservedTypeNames: Boo
 			else -> Unit
 		}
 	}
+
+	// Needs the whole document, so it cannot join the walk above: a repeat may be written in a schema extension that
+	// precedes the definition it repeats, or in a second extension.
+	validateOperationTypeUniqueness(
+		schemaDefinition = document.definitions.filterIsInstance<GSchemaDefinition>().firstOrNull(),
+		schemaExtensions = document.definitions.filterIsInstance<GSchemaExtension>(),
+		errors = errors,
+	)
 }
 
 /**
@@ -89,7 +111,7 @@ internal fun validateStructure(document: GDocument, allowsReservedTypeNames: Boo
  * because the document has written them whether or not they can all be honoured; the factory then reads the first
  * definition, which is the only one a document it accepts can have.
  */
-// https://spec.graphql.org/draft/#sec-Schema
+// https://spec.graphql.org/draft/#sec-Root-Operation-Types
 private fun validateLoneSchemaDefinition(schemaDefinition: GSchemaDefinition, isFirst: Boolean, errors: MutableList<GError>) {
 	if (!isFirst) {
 		errors += GError(message = "Must provide only one schema definition.", nodes = listOf(schemaDefinition))

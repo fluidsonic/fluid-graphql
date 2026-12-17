@@ -1,6 +1,14 @@
 package testing
 
+import io.fluidsonic.graphql.GCustomScalarType
+import io.fluidsonic.graphql.GDocument
+import io.fluidsonic.graphql.GIntValue
+import io.fluidsonic.graphql.GNode
+import io.fluidsonic.graphql.GObjectType
+import io.fluidsonic.graphql.GSchemaDefinition
+import io.fluidsonic.graphql.GUnionType
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 // https://github.com/graphql/graphql-js/blob/master/src/language/__tests__/schema-parser-test.ts
 class AstSchemaParsingTests {
@@ -511,6 +519,104 @@ class AstSchemaParsingTests {
 				}
 			}
 		}
+	}
+
+	// Alternative 2 of `ObjectTypeDefinition` — `Description? type Name ImplementsInterfaces? DirectivesConst?` with no
+	// `FieldsDefinition` — parses, and is refused later by §3.6.1 rather than by the grammar. graphql@17.0.2 accepts the
+	// same input.
+	// https://spec.graphql.org/draft/#ObjectTypeDefinition
+	@Test
+	fun testAcceptsObjectTypeWithoutFieldsDefinition() {
+		assertAst("type Hello") {
+			document(0..10) {
+				objectTypeDefinition(0..10) {
+					name(5..10) { "Hello" }
+				}
+			}
+		}
+	}
+
+	// `UnionMemberTypes` is optional and its absence is legal: `union Hello` parses with no members, and the empty case
+	// is caught by §3.8.1 instead. graphql@17.0.2 accepts the same input.
+	// https://spec.graphql.org/draft/#UnionTypeDefinition
+	// https://spec.graphql.org/draft/#UnionMemberTypes
+	@Test
+	fun testAcceptsUnionWithoutMemberTypes() {
+		assertAst("union Hello") {
+			document(0..11) {
+				unionTypeDefinition(0..11) {
+					name(6..11) { "Hello" }
+				}
+			}
+		}
+	}
+
+	// A member-less union must not swallow a following brace — there is no `{` anywhere in `UnionTypeDefinition`, so the
+	// brace can only open the next definition. graphql@17.0.2 prints the same two-definition result. Mirrors
+	// `testDirectivesOnlySchemaExtensionDoesNotConsumeAFollowingBrace`.
+	// https://spec.graphql.org/draft/#UnionTypeDefinition
+	@Test
+	fun testUnionTypeDefinitionDoesNotConsumeAFollowingBrace() {
+		val document = GDocument.parse("union U\n{ x }").valueWithoutErrorsOrThrow()
+
+		assertEquals(
+			actual = document.definitions.map { it::class.simpleName },
+			expected = listOf("GUnionType", "GOperationDefinition"),
+			message = "A member-less union definition must not consume a following brace block.",
+		)
+
+		val union = document.definitions.first() as GUnionType
+		assertEquals(actual = union.name, expected = "U")
+		assertEquals(actual = union.possibleTypes.map { it.name }, expected = emptyList())
+	}
+
+	// The `Description?` slot of `ScalarTypeDefinition` together with its trailing `DirectivesConst?`. Asserted on
+	// properties rather than through the AST builder, which cannot express directives.
+	// https://spec.graphql.org/draft/#ScalarTypeDefinition
+	@Test
+	fun testAcceptsScalarWithDescriptionAndDirective() {
+		val document = GDocument.parse("\"Description\" scalar Hello @onScalar").valueWithoutErrorsOrThrow()
+		val scalar = document.definitions.single() as GCustomScalarType
+
+		assertEquals(actual = scalar.name, expected = "Hello")
+		assertEquals(actual = scalar.description, expected = "Description")
+		assertEquals(actual = scalar.descriptionNode?.isBlock, expected = false)
+		assertEquals(actual = scalar.directives.map { it.name }, expected = listOf("onScalar"))
+	}
+
+	// Every slot of `FieldDefinition : Description? Name ArgumentsDefinition? : Type DirectivesConst?` in one input,
+	// including an argument that itself carries a `DefaultValue` and a `DirectivesConst`. Asserted on properties rather
+	// than through the AST builder, which can express neither directives nor an integer default value.
+	// https://spec.graphql.org/draft/#FieldDefinition
+	// https://spec.graphql.org/draft/#InputValueDefinition
+	@Test
+	fun testAcceptsFieldDefinitionWithDescriptionAndDirective() {
+		val document = GDocument.parse("type Foo { \"d\" f(a: Int = 1 @x): [Int!]! @y }").valueWithoutErrorsOrThrow()
+		val field = (document.definitions.single() as GObjectType).fieldDefinitions.single()
+
+		assertEquals(actual = field.name, expected = "f")
+		assertEquals(actual = field.description, expected = "d")
+		assertEquals(actual = field.directives.map { it.name }, expected = listOf("y"))
+		assertEquals(actual = GNode.print(field.type), expected = "[Int!]!")
+
+		val argument = field.argumentDefinitions.single()
+		assertEquals(actual = argument.name, expected = "a")
+		assertEquals(actual = (argument.defaultValue as GIntValue).value, expected = "1")
+		assertEquals(actual = argument.directives.map { it.name }, expected = listOf("x"))
+	}
+
+	// The `DirectivesConst?` slot of `SchemaDefinition`, pinned at parse level rather than only through validation.
+	// https://spec.graphql.org/draft/#SchemaDefinition
+	@Test
+	fun testAcceptsSchemaDefinitionWithDirectives() {
+		val document = GDocument.parse("schema @foo { query: Q }").valueWithoutErrorsOrThrow()
+		val schema = document.definitions.single() as GSchemaDefinition
+
+		assertEquals(actual = schema.directives.map { it.name }, expected = listOf("foo"))
+		assertEquals(
+			actual = schema.operationTypeDefinitions.map { it.operationType.name to it.type.name },
+			expected = listOf("query" to "Q"),
+		)
 	}
 
 	@Test

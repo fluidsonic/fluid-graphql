@@ -1,8 +1,11 @@
 package testing
 
+import io.fluidsonic.graphql.GBooleanValue
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GDocumentSource
 import io.fluidsonic.graphql.GFieldSelection
+import io.fluidsonic.graphql.GFragmentSelection
+import io.fluidsonic.graphql.GInlineFragmentSelection
 import io.fluidsonic.graphql.GIntValue
 import io.fluidsonic.graphql.GListTypeRef
 import io.fluidsonic.graphql.GListValue
@@ -275,6 +278,31 @@ class AstParsingTests {
 		}
 	}
 
+	// `EnumValue : Name but not true or false or null` excludes the three reserved names from *enum values* only.
+	// In the value position they keep their own productions, so an argument value of `true` stays a Boolean literal
+	// rather than becoming an enum value or a syntax error.
+	// https://spec.graphql.org/draft/#EnumValue
+	@Test
+	fun testParsesReservedNamesInValuePositionAsLiterals() {
+		parseValue("true").assertOf<GBooleanValue> {
+			assertTrue(value)
+		}
+
+		parseValue("false").assertOf<GBooleanValue> {
+			assertFalse(value)
+		}
+
+		parseValue("null").assertOf<GNullValue> { }
+
+		val document = parseDocument("{ field(argument: true) }")
+		val operation = document.definitions.single() as GOperationDefinition
+		val field = operation.selectionSet.selections.single() as GFieldSelection
+
+		field.arguments.single().value.assertOf<GBooleanValue> {
+			assertTrue(value)
+		}
+	}
+
 	@Test
 	fun testParsesListValues() {
 		parseValue("""[123 "abc"]""").assertOf<GListValue> {
@@ -283,7 +311,7 @@ class AstParsingTests {
 			elements.assertMany(2) {
 				get(0).assertOf<GIntValue> {
 					assertAt(1..4)
-					assertEquals(expected = 123, actual = value)
+					assertEquals(expected = "123", actual = value)
 				}
 
 				get(1).assertOf<GStringValue> {
@@ -372,6 +400,14 @@ class AstParsingTests {
 		}
 	}
 
+	// The production consumes at most one `!`, never a second: `MyType!!` is a syntax error rather than a doubly
+	// wrapped reference the model would otherwise have to reject.
+	// https://spec.graphql.org/draft/#NonNullType
+	@Test
+	fun testDoubleBangIsASyntaxError() {
+		assertTrue(GTypeRef.parse("MyType!!", name = "<test>").errors.isNotEmpty())
+	}
+
 	@Test
 	fun testParsesNestedTypes() {
 		parseTypeReference("[MyType!]").assertOf<GListTypeRef> {
@@ -419,6 +455,55 @@ class AstParsingTests {
 		""",
 		)
 		assertEquals(expected = 8, actual = (ast.definitions.first() as GScalarType).nameNode.origin?.line)
+	}
+
+	// A field's [GFieldSelection.alias] overrides its response key while [GFieldSelection.name] keeps naming the
+	// underlying field; two sibling selections of the same field may carry independent aliases, and a field at the
+	// top level of an operation may be aliased too, exactly like a nested one.
+	// https://spec.graphql.org/draft/#sec-Field-Alias
+	@Test
+	fun testFieldAliasOverridesResponseKeyIndependentlyOfName() {
+		val nested = parseDocument("{ user(id: 4) { smallPic: profilePic(size: 64) bigPic: profilePic(size: 1024) } }")
+		val user = nested.definitions.single().asOperation().selectionSet.selections.single().asFieldSelection()
+		val (small, big) = user.selectionSet!!.selections.map { it.asFieldSelection() }
+
+		assertEquals(expected = "smallPic", actual = small.alias)
+		assertEquals(expected = "profilePic", actual = small.name)
+		assertEquals(expected = "bigPic", actual = big.alias)
+		assertEquals(expected = "profilePic", actual = big.name)
+
+		val topLevel = parseDocument("{ zuck: user(id: 4) { id } }")
+		val zuck = topLevel.definitions.single().asOperation().selectionSet.selections.single().asFieldSelection()
+		assertEquals(expected = "zuck", actual = zuck.alias)
+		assertEquals(expected = "user", actual = zuck.name)
+	}
+
+	// "Directives may be provided in a specific syntactic order which may have semantic interpretation" — the parser
+	// must therefore preserve source order verbatim rather than sorting or otherwise normalising it.
+	// https://spec.graphql.org/draft/#sec-Language.Directives.Directive-Order-Is-Significant
+	@Test
+	fun testDirectiveOrderIsPreservedVerbatim() {
+		val forward = parseDocument("{ f @b @a }").definitions.single().asOperation()
+			.selectionSet.selections.single().asFieldSelection()
+		assertEquals(expected = listOf("b", "a"), actual = forward.directives.map { it.name })
+
+		val backward = parseDocument("{ f @a @b }").definitions.single().asOperation()
+			.selectionSet.selections.single().asFieldSelection()
+		assertEquals(expected = listOf("a", "b"), actual = backward.directives.map { it.name })
+	}
+
+	// `Selection : Field | FragmentSpread | InlineFragment` — a single SelectionSet may mix all three kinds and must
+	// preserve their relative source order.
+	// https://spec.graphql.org/draft/#Selection
+	@Test
+	fun testSelectionSetAllowsMixedFieldFragmentSpreadAndInlineFragment() {
+		val document = parseDocument("{ f ...Frag ... on T { g } } fragment Frag on T { h }")
+		val selections = document.definitions.first().asOperation().selectionSet.selections
+
+		assertEquals(expected = 3, actual = selections.size)
+		assertTrue(selections[0] is GFieldSelection, "First selection must be a field.")
+		assertTrue(selections[1] is GFragmentSelection, "Second selection must be a fragment spread.")
+		assertTrue(selections[2] is GInlineFragmentSelection, "Third selection must be an inline fragment.")
 	}
 
 	private fun parseDocument(content: String, name: String = "<test>"): GDocument = GDocument.parse(content.trimMargin(), name = name).valueWithoutErrorsOrThrow()

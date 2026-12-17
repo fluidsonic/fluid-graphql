@@ -5,6 +5,7 @@ import io.fluidsonic.graphql.GArgumentDefinition
 import io.fluidsonic.graphql.GBooleanValue
 import io.fluidsonic.graphql.GDirective
 import io.fluidsonic.graphql.GDirectiveDefinition
+import io.fluidsonic.graphql.GDirectiveExtension
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GEnumType
 import io.fluidsonic.graphql.GEnumTypeExtension
@@ -140,6 +141,7 @@ internal class StackCollectingVisitor(
 	override fun onBooleanValue(value: GBooleanValue, data: Data, visit: Visit) = on(value, "BooleanValue", data, visit)
 	override fun onDirective(directive: GDirective, data: Data, visit: Visit) = on(directive, "Directive", data, visit)
 	override fun onDirectiveDefinition(definition: GDirectiveDefinition, data: Data, visit: Visit) = on(definition, "DirectiveDefinition", data, visit)
+	override fun onDirectiveExtension(extension: GDirectiveExtension, data: Data, visit: Visit) = on(extension, "DirectiveExtension", data, visit)
 	override fun onDocument(document: GDocument, data: Data, visit: Visit) = on(document, "Document", data, visit)
 	override fun onEnumType(type: GEnumType, data: Data, visit: Visit) = on(type, "EnumType", data, visit)
 	override fun onEnumTypeExtension(extension: GEnumTypeExtension, data: Data, visit: Visit) = on(extension, "EnumTypeExtension", data, visit)

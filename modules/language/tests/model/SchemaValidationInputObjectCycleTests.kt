@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 private fun schemaOf(sdl: String): GSchema = GSchema.parse(sdl).valueWithoutErrorsOrThrow()
 
-// https://spec.graphql.org/draft/#sec-Input-Objects.Type-Validation
+// https://spec.graphql.org/draft/#sec-Input-Objects.Circular-References
 class SchemaValidationInputObjectCycleTests {
 
 	@Test

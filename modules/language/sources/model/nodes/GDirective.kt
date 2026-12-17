@@ -5,6 +5,7 @@ package io.fluidsonic.graphql
  *
  * The directive's definition (if any) is resolved from the schema via [GSchema.directiveDefinition].
  */
+// https://spec.graphql.org/draft/#Directive
 public class GDirective(
 	name: GName,
 	override val arguments: List<GArgument> = emptyList(),

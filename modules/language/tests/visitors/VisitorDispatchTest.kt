@@ -8,6 +8,7 @@ import io.fluidsonic.graphql.GCompositeType
 import io.fluidsonic.graphql.GDefinition
 import io.fluidsonic.graphql.GDirective
 import io.fluidsonic.graphql.GDirectiveDefinition
+import io.fluidsonic.graphql.GDirectiveExtension
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GEnumType
 import io.fluidsonic.graphql.GEnumTypeExtension
@@ -192,6 +193,7 @@ private class TypedHookRecordingVisitor : Visitor.Typed<Nothing?>() {
 	override fun onBooleanValue(value: GBooleanValue, data: Nothing?, visit: Visit) = log.record("onBooleanValue", visit)
 	override fun onDirective(directive: GDirective, data: Nothing?, visit: Visit) = log.record("onDirective", visit)
 	override fun onDirectiveDefinition(definition: GDirectiveDefinition, data: Nothing?, visit: Visit) = log.record("onDirectiveDefinition", visit)
+	override fun onDirectiveExtension(extension: GDirectiveExtension, data: Nothing?, visit: Visit) = log.record("onDirectiveExtension", visit)
 	override fun onDocument(document: GDocument, data: Nothing?, visit: Visit) = log.record("onDocument", visit)
 	override fun onEnumType(type: GEnumType, data: Nothing?, visit: Visit) = log.record("onEnumType", visit)
 	override fun onEnumTypeExtension(extension: GEnumTypeExtension, data: Nothing?, visit: Visit) = log.record("onEnumTypeExtension", visit)
@@ -320,6 +322,7 @@ private fun categoryRouteTable(): Map<String, List<String>> = with(CategoryRoute
 		"onBooleanValue" to fromValue,
 		"onDirective" to fromAny,
 		"onDirectiveDefinition" to fromTypeSystemDefinition,
+		"onDirectiveExtension" to fromTypeSystemExtension,
 		"onDocument" to fromAny,
 		"onEnumType" to fromLeafType,
 		"onEnumTypeExtension" to fromTypeExtension,
@@ -374,6 +377,7 @@ private class HierarchicalHookRecordingVisitor : Visitor.Hierarchical<Nothing?>(
 	override fun onBooleanValue(value: GBooleanValue, data: Nothing?, visit: Visit) = log.record("onBooleanValue", visit)
 	override fun onDirective(directive: GDirective, data: Nothing?, visit: Visit) = log.record("onDirective", visit)
 	override fun onDirectiveDefinition(definition: GDirectiveDefinition, data: Nothing?, visit: Visit) = log.record("onDirectiveDefinition", visit)
+	override fun onDirectiveExtension(extension: GDirectiveExtension, data: Nothing?, visit: Visit) = log.record("onDirectiveExtension", visit)
 	override fun onDocument(document: GDocument, data: Nothing?, visit: Visit) = log.record("onDocument", visit)
 	override fun onEnumType(type: GEnumType, data: Nothing?, visit: Visit) = log.record("onEnumType", visit)
 	override fun onEnumTypeExtension(extension: GEnumTypeExtension, data: Nothing?, visit: Visit) = log.record("onEnumTypeExtension", visit)

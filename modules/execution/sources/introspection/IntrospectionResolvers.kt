@@ -44,19 +44,73 @@ internal fun GFieldResolverContext.resolveIntrospectedType(ref: GTypeRef): GType
 	"Introspection cannot resolve type '$ref'. The schema should be validated before execution."
 }
 
+/**
+ * Answers the deprecation reason a client introspecting the schema must see for [node], or `null` if [node] is not
+ * deprecated.
+ *
+ * §3.13.3 declares the directive as `@deprecated(reason: String! = "No longer supported")`, so a bare `@deprecated`
+ * carries that reason rather than none — which the raw AST accessor `GNode.WithDirectives.deprecationReason` cannot
+ * know, because the default lives on the `@deprecated` *definition* and only the schema holds that.
+ *
+ * The default is read from the schema's own definition, so a document that redefines `@deprecated` with a different
+ * default is honoured. graphql@17.0.2 instead coerces every `@deprecated` against the *built-in* definition and so
+ * answers `"No longer supported"` even for a document declaring `reason: String = "gone away"` — the same registered
+ * divergence README.md records for the required-argument deprecation rule.
+ *
+ * An explicit `@deprecated(reason: null)` stays `null`: the argument is *present*, so no default applies.
+ */
+// https://spec.graphql.org/draft/#sec--deprecated
+// https://spec.graphql.org/draft/#sec-Schema-Introspection.Deprecation
+private fun GFieldResolverContext.introspectedDeprecationReason(node: GNode.WithOptionalDeprecation): String? =
+	when (val reasonArgument = node.deprecation?.argument("reason")) {
+		// Either not deprecated at all, or deprecated without writing `reason` — the definition's default then
+		// applies. `deprecation === null` falls in here too and answers `null`, because a schema whose `@deprecated`
+		// definition is missing cannot be built and a non-deprecated node reaches `defaultValue` for nothing.
+		null -> node.deprecation?.let {
+			execution.schema.directiveDefinition(GLanguage.defaultDeprecatedDirective.name)
+				?.argumentDefinitions
+				?.firstOrNull { argument -> argument.name == "reason" }
+				?.defaultValue as? GStringValue
+		}?.value
+
+		else -> (reasonArgument.value as? GStringValue)?.value
+	}
+
+// https://spec.graphql.org/draft/#sec-The-__Schema-Type
 private fun schemaFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
+	// §3.2's "made available via introspection" is what this resolver and its five siblings — on `__Type`,
+	// `__Field`, `__InputValue`, `__EnumValue` and `__Directive` — implement: every describable position's
+	// description is readable through `description`.
+	// https://spec.graphql.org/draft/#sec-Type-System-Descriptions
 	"description" to introspectionResolver<GSchema> { it.description },
 	"types" to introspectionResolver<GSchema> { it.types },
 	"queryType" to introspectionResolver<GSchema> { it.queryType },
 	"mutationType" to introspectionResolver<GSchema> { it.mutationType },
 	"subscriptionType" to introspectionResolver<GSchema> { it.subscriptionType },
-	"directives" to introspectionResolver<GSchema> { it.directiveDefinitions },
+	"directives" to introspectionResolver<GSchema> { schema ->
+		schema.directiveDefinitions.filterDeprecated(includeDeprecated = includeDeprecated()) { it.deprecation }
+	},
 )
 
+// This one map decides the field set for all eight kinds, so it implements every per-kind subsection's
+// "must return null" clauses as well as §4.2.2's own table.
+// https://spec.graphql.org/draft/#sec-The-__Type-Type
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Scalar
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Object
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Union
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Interface
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Enum
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.List
+// https://spec.graphql.org/draft/#sec-The-__Type-Type.Non-Null
 private fun typeFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"kind" to introspectionResolver<GType> { it.kind.name },
 	"name" to introspectionResolver<GType> { (it as? GNamedType)?.name },
 	"description" to introspectionResolver<GType> { (it as? GNamedType)?.description },
+	// Reading only the type's own `@specifiedBy` is also what enforces "the built-in scalar types must not provide a
+	// scalar specification URL": none of them carries the directive, so none of them reports a URL. That sentence is
+	// §3.13.4's own last clause.
+	// https://spec.graphql.org/draft/#sec-Scalars.Custom-Scalars
+	// https://spec.graphql.org/draft/#sec--specifiedBy
 	"specifiedByURL" to introspectionResolver<GType> { type ->
 		(type as? GScalarType)
 			?.directive(GLanguage.defaultSpecifiedByDirective.name)
@@ -66,6 +120,7 @@ private fun typeFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 			?.value
 	},
 	// `null` for anything that is not an input object, mirroring graphql-js.
+	// https://spec.graphql.org/draft/#sec-The-__Type-Type.Input-Object
 	// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects
 	"isOneOf" to introspectionResolver<GType> { type ->
 		(type as? GInputObjectType)?.let { it.directive(GLanguage.defaultOneOfDirective.name) !== null }
@@ -96,6 +151,7 @@ private fun typeFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"ofType" to introspectionResolver<GType> { (it as? GWrappingType)?.wrappedType },
 )
 
+// https://spec.graphql.org/draft/#sec-The-__Field-Type
 private fun fieldFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"name" to introspectionResolver<GFieldDefinition> { it.name },
 	"description" to introspectionResolver<GFieldDefinition> { it.description },
@@ -104,33 +160,43 @@ private fun fieldFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	},
 	"type" to introspectionResolver<GFieldDefinition> { resolveIntrospectedType(it.type) },
 	"isDeprecated" to introspectionResolver<GFieldDefinition> { it.deprecation !== null },
-	"deprecationReason" to introspectionResolver<GFieldDefinition> { it.deprecationReason },
+	"deprecationReason" to introspectionResolver<GFieldDefinition> { introspectedDeprecationReason(it) },
 )
 
+// https://spec.graphql.org/draft/#sec-The-__InputValue-Type
 private fun inputValueFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"name" to introspectionResolver<GArgumentDefinition> { it.name },
 	"description" to introspectionResolver<GArgumentDefinition> { it.description },
 	"type" to introspectionResolver<GArgumentDefinition> { resolveIntrospectedType(it.type) },
-	"defaultValue" to introspectionResolver<GArgumentDefinition> { it.defaultValue?.toString() },
+	// The single-line literal form, not `toString()`: the document printer breaks an object value across lines,
+	// which is not what `defaultValue` is "a String encoding (using the GraphQL language) of".
+	"defaultValue" to introspectionResolver<GArgumentDefinition> { it.defaultValue?.printAsSingleLineLiteral() },
 	"isDeprecated" to introspectionResolver<GArgumentDefinition> { it.deprecation !== null },
-	"deprecationReason" to introspectionResolver<GArgumentDefinition> { it.deprecationReason },
+	"deprecationReason" to introspectionResolver<GArgumentDefinition> { introspectedDeprecationReason(it) },
 )
 
+// https://spec.graphql.org/draft/#sec-The-__EnumValue-Type
 private fun enumValueFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"name" to introspectionResolver<GEnumValueDefinition> { it.name },
 	"description" to introspectionResolver<GEnumValueDefinition> { it.description },
 	"isDeprecated" to introspectionResolver<GEnumValueDefinition> { it.deprecation !== null },
-	"deprecationReason" to introspectionResolver<GEnumValueDefinition> { it.deprecationReason },
+	"deprecationReason" to introspectionResolver<GEnumValueDefinition> { introspectedDeprecationReason(it) },
 )
 
+// https://spec.graphql.org/draft/#sec-The-__Directive-Type
 private fun directiveFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 	"name" to introspectionResolver<GDirectiveDefinition> { it.name },
 	"description" to introspectionResolver<GDirectiveDefinition> { it.description },
 	"isRepeatable" to introspectionResolver<GDirectiveDefinition> { it.isRepeatable },
-	"locations" to introspectionResolver<GDirectiveDefinition> { definition -> definition.locations.map { it.name }.sorted() },
+	// Source order, deliberately: `GDirectiveDefinition.locations` is insertion-ordered, and Stable Ordering asks for
+	// the order the type system definition document wrote — which is also graphql@17.0.2's answer.
+	// https://spec.graphql.org/draft/#sec-Schema-Introspection.Stable-Ordering
+	"locations" to introspectionResolver<GDirectiveDefinition> { definition -> definition.locations.map { it.name } },
 	"args" to introspectionResolver<GDirectiveDefinition> { definition ->
 		definition.argumentDefinitions.filterDeprecated(includeDeprecated = includeDeprecated()) { it.deprecation }
 	},
+	"isDeprecated" to introspectionResolver<GDirectiveDefinition> { it.deprecation !== null },
+	"deprecationReason" to introspectionResolver<GDirectiveDefinition> { introspectedDeprecationReason(it) },
 )
 
 /**
@@ -144,6 +210,7 @@ private fun directiveFieldResolvers(): Map<String, GFieldResolver<*>> = mapOf(
 private fun GFieldResolverContext.includeDeprecated(): Boolean = arguments["includeDeprecated"] as Boolean
 
 /** Returns [this] unchanged when [includeDeprecated] is `true`, else without the elements [deprecation] marks. */
+// https://spec.graphql.org/draft/#sec-Schema-Introspection.Deprecation
 private fun <Element> List<Element>.filterDeprecated(includeDeprecated: Boolean, deprecation: (Element) -> GDirective?): List<Element> =
 	when (includeDeprecated) {
 		true -> this

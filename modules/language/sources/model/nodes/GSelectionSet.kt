@@ -1,6 +1,11 @@
 package io.fluidsonic.graphql
 
-/** A `{ ... }` block containing a list of [GSelection]s in a GraphQL operation or fragment. */
+/**
+ * A `{ ... }` block containing a list of [GSelection]s in a GraphQL operation or fragment.
+ *
+ * [selections] is an ordered set: source order is preserved and is what the response key order follows.
+ */
+// https://spec.graphql.org/draft/#sec-Selection-Sets
 public class GSelectionSet(
 	public val selections: List<GSelection>,
 	origin: GDocumentPosition? = null,

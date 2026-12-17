@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
 // https://spec.graphql.org/draft/#sec-Leaf-Field-Selections
+// https://spec.graphql.org/draft/#sec-Leaf-Field-Selections.Formal-Specification
 internal class ScalarLeavesRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onFieldSelection(selection: GFieldSelection, visit: GValidationVisit) {

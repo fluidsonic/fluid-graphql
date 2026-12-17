@@ -2,6 +2,7 @@ package testing
 
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GFragmentDefinition
+import io.fluidsonic.graphql.GObjectType
 import io.fluidsonic.graphql.GOperationDefinition
 import io.fluidsonic.graphql.GOperationType
 import kotlin.test.Test
@@ -49,8 +50,33 @@ class DocumentTests {
 
 	@Test
 	fun testEmptyDocumentFails() {
-		val result = GDocument.parse("")
-		assertTrue(result.errors.isNotEmpty(), "Expected parse error for empty document")
+		assertEquals(
+			actual = GDocument.parse("").errors.single().message,
+			expected = "Syntax Error: Unexpected <end of input>.",
+		)
+	}
+
+	// The chapter's requirement, distinct from the one above: the Ignored-stripped token sequence must be described by
+	// a SINGLE `Document`, so a token trailing an otherwise complete document is a syntax error rather than the start
+	// of a second one.
+	// https://spec.graphql.org/draft/#sec-Language
+	@Test
+	fun testTrailingTokensAfterDocumentFail() {
+		assertEquals(
+			actual = GDocument.parse("{ a } )").errors.single().message,
+			expected = "Syntax Error: Unexpected \")\".",
+		)
+	}
+
+	// `Definition : ExecutableDefinition | TypeSystemDefinitionOrExtension` — one document may hold both kinds.
+	// https://spec.graphql.org/draft/#sec-Document
+	@Test
+	fun testMixedExecutableAndTypeSystemDefinitions() {
+		val doc = GDocument.parse("{ a } type Foo { id: ID }").valueWithoutErrorsOrThrow()
+
+		assertEquals(actual = doc.definitions.size, expected = 2)
+		assertTrue(doc.definitions[0] is GOperationDefinition, "First definition must be the operation.")
+		assertTrue(doc.definitions[1] is GObjectType, "Second definition must be the object type.")
 	}
 
 	@Test

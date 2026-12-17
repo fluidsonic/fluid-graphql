@@ -51,7 +51,10 @@ internal fun validateTypeHasMembers(type: GNamedType, errors: MutableList<GError
  *
  * That [type] includes no member at all is reported by [validateTypeHasMembers] instead, which runs first.
  */
+// Reading the MERGED union is what makes this the extension rule as well: a member an extension adds is in
+// `possibleTypes` here, so repeating a base member — or adding a non-object one — is caught from this one walk.
 // https://spec.graphql.org/draft/#sec-Unions.Type-Validation
+// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
 internal fun validateUnionMembers(schema: GSchema, type: GUnionType, errors: MutableList<GError>) {
 	val includedNames = hashSetOf<String>()
 
@@ -83,9 +86,17 @@ internal fun validateUnionMembers(schema: GSchema, type: GUnionType, errors: Mut
  *
  * That [type] defines no value at all is reported by [validateTypeHasMembers] instead, which runs first.
  */
-// https://spec.graphql.org/draft/#sec-Enums.Type-Validation
-internal fun validateEnumValues(type: GEnumType, errors: MutableList<GError>) {
+// https://spec.graphql.org/draft/#sec-Names.Reserved-Names
+internal fun validateEnumValues(schema: GSchema, type: GEnumType, errors: MutableList<GError>) {
 	for (value in type.values.lastOfEachName()) {
 		validateName(node = value, errors = errors)
+
+		validateDirectiveApplicationUniqueness(
+			schema = schema,
+			directives = value.directives,
+			subjectLabel = "enum value ${type.name}.${value.name}",
+			subjectNode = value.nameNode,
+			errors = errors,
+		)
 	}
 }

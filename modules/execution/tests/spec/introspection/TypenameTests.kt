@@ -1,8 +1,10 @@
 package testing
 
+import io.fluidsonic.graphql.ArgumentExistenceRule
 import io.fluidsonic.graphql.GExecutor
 import io.fluidsonic.graphql.GraphQL
 import io.fluidsonic.graphql.Object
+import io.fluidsonic.graphql.ScalarLeavesRule
 import io.fluidsonic.graphql.default
 import io.fluidsonic.graphql.obj
 import io.fluidsonic.graphql.resolve
@@ -14,6 +16,11 @@ import kotlin.test.assertEquals
 
 // GraphQL Spec — Type Name Introspection
 // https://spec.graphql.org/draft/#sec-Type-Name-Introspection
+//
+// "`__typename` … is implicit and does not appear in the fields list in any defined type" is pinned whole by
+// `tests/introspection/IntrospectionTests.testFragments`, whose single `assertEquals` over
+// `__schema { types { fields { name } } }` enumerates every type's fields verbatim and so fails if `__typename`
+// leaks into any of them.
 class TypenameTests {
 
 	@Test
@@ -170,6 +177,83 @@ class TypenameTests {
 		@Suppress("UNCHECKED_CAST")
 		val named = data["named"] as Map<String, Any?>
 		assertEquals(expected = "Dog", actual = named["__typename"])
+	}
+
+	// "on any Object, Interface, or Union" covers selecting `__typename` *directly* on an abstract-typed field, with no
+	// inline fragment — the form the two tests above do not reach. Both answer the runtime object type's name, which is
+	// what graphql@17.0.2 answers for the same schemas.
+	@Test
+	fun typenameDirectlyOnAnAbstractTypedField() = runTest {
+		val schema = GraphQL.schema {
+			val Cat by type
+			val Dog by type
+			val Pet by type
+			val Named by type
+			Query {
+				field("pet" of Pet) { resolve { Cat() } }
+				field("named" of Named) { resolve { DogImpl() } }
+			}
+			Object<Cat>(Cat) {
+				field("meows" of Boolean) { resolve { it.meows } }
+			}
+			Object<DogImpl>(Dog implements Named) {
+				field("name" of String) { resolve { it.name } }
+			}
+			Interface(Named) {
+				field("name" of String)
+			}
+			Union(Pet with Cat or Dog)
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute("{ pet { __typename } named { __typename } }"))
+
+		assertEquals(
+			actual = result["data"],
+			expected = mapOf("pet" to mapOf("__typename" to "Cat"), "named" to mapOf("__typename" to "Dog")),
+		)
+	}
+
+	// `__typename` is declared `String!`, which makes it a leaf that must not carry a selection — the error message
+	// names the declared type, so this single assertion pins both the leaf-ness and the `String!` shape.
+	@Test
+	fun typenameIsALeafOfTypeNonNullString() {
+		assertValidationRule(
+			rule = ::ScalarLeavesRule,
+			errors = listOf(
+				"""
+					Field "__typename" must not have a selection since type "String!" has no subfields.
+
+					<document>:1:14
+					1 | { __typename { name } }
+					  |              ^
+				""",
+			),
+			document = """
+				|{ __typename { name } }
+			""",
+			schema = "type Query { a: Int }",
+		)
+	}
+
+	// `__typename` takes no arguments, so any argument written for it is unknown.
+	@Test
+	fun typenameTakesNoArguments() {
+		assertValidationRule(
+			rule = ::ArgumentExistenceRule,
+			errors = listOf(
+				"""
+					Unknown argument 'x' for field 'Query.__typename'.
+
+					<document>:1:14
+					1 | { __typename(x: 1) }
+					  |              ^
+				""",
+			),
+			document = """
+				|{ __typename(x: 1) }
+			""",
+			schema = "type Query { a: Int }",
+		)
 	}
 
 	private class Cat(val meows: Boolean = true)

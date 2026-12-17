@@ -1,6 +1,14 @@
 package io.fluidsonic.graphql
 
 // https://spec.graphql.org/draft/#sec-Fragment-Spread-Is-Possible
+// https://spec.graphql.org/draft/#sec-Object-Spreads-in-Abstract-Scope
+// https://spec.graphql.org/draft/#sec-Abstract-Spreads-in-Abstract-Scope
+//
+// §5.5.2.3.4's subsection says an interface fragment can "always" be spread into an interface scope it implements.
+// Both this rule and graphql@17.0.2 require a concrete object type in the intersection instead, so Example № 166 as
+// printed — `Node` and `Resource` with no implementing object type — is rejected here and upstream alike. Verified
+// against graphql@17.0.2.
+// https://spec.graphql.org/draft/#sec-Abstract-Spreads-in-Abstract-Scope.Interface-Spreads-in-Implemented-Interface-Scope
 internal class FragmentSelectionPossibilityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onFragmentSelection(selection: GFragmentSelection, visit: GValidationVisit) {
@@ -13,6 +21,11 @@ internal class FragmentSelectionPossibilityRule(context: GValidationContext) : V
 		val type = context.relatedType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
+		if (type.name == parentType.name) {
+			return // A type always overlaps itself, even where no object type is possible for it at all.
+		}
+
+		// https://spec.graphql.org/draft/#sec-Fragment-Spread-Is-Possible.Formal-Specification
 		val possibleParentTypes = context.schema.getPossibleTypes(parentType).toHashSet()
 		val possibleTypes = context.schema.getPossibleTypes(type)
 		val intersectionTypes = possibleTypes.intersect(possibleParentTypes)
@@ -36,6 +49,11 @@ internal class FragmentSelectionPossibilityRule(context: GValidationContext) : V
 		val type = context.relatedType as? GCompositeType
 			?: return // Cannot validate nonexistent or invalid type.
 
+		if (type.name == parentType.name) {
+			return // A type always overlaps itself, even where no object type is possible for it at all.
+		}
+
+		// https://spec.graphql.org/draft/#sec-Fragment-Spread-Is-Possible.Formal-Specification
 		val possibleParentTypes = context.schema.getPossibleTypes(parentType).toHashSet()
 		val possibleTypes = context.schema.getPossibleTypes(type)
 		val intersectionTypes = possibleTypes.intersect(possibleParentTypes)

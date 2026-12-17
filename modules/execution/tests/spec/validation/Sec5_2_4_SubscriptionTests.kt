@@ -67,6 +67,41 @@ class Sec5_2_4_SubscriptionTests {
 		)
 	}
 
+	// Counter Example № 119, verbatim — a fragment's own top-level selections are root selections, so spreading one
+	// that carries two fields is the same violation as writing them out. graphql@17.0.2 reports the same violation but
+	// attaches only the second field's location; fluid attaches both.
+	// https://spec.graphql.org/draft/#sec-Single-Root-Field.Explanatory-Text
+	@Test
+	fun testInvalidSubscriptionWithMultipleFieldsInFragment() {
+		assertValidationRule(
+			rule = ::SubscriptionRootFieldExclusivityRule,
+			errors = listOf(
+				"""
+				Subscription operations must have exactly one root field.
+
+				<document>:2:50
+				1 | subscription sub { ...multipleSubscriptions }
+				2 | fragment multipleSubscriptions on Subscription { newMessage { body sender } disallowedSecondRootField }
+				  |                                                  ^
+
+				<document>:2:77
+				1 | subscription sub { ...multipleSubscriptions }
+				2 | fragment multipleSubscriptions on Subscription { newMessage { body sender } disallowedSecondRootField }
+				  |                                                                             ^
+			""",
+			),
+			document = """
+				|subscription sub { ...multipleSubscriptions }
+				|fragment multipleSubscriptions on Subscription { newMessage { body sender } disallowedSecondRootField }
+			""",
+			schema = """
+				|type Query { id: ID }
+				|type Subscription { newMessage: Message disallowedSecondRootField: String }
+				|type Message { body: String sender: String }
+			""",
+		)
+	}
+
 	@Test
 	fun testInvalidSubscriptionWithIntrospection() {
 		assertValidationRule(

@@ -1,6 +1,7 @@
 package io.fluidsonic.graphql
 
-// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Variables-Are-Input-Types
+// https://spec.graphql.org/draft/#sec-Variables-Are-Input-Types.Formal-Specification
 internal class VariableDefinitionTypeValidityRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onVariableDefinition(definition: GVariableDefinition, visit: GValidationVisit) {

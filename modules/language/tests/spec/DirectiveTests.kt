@@ -7,18 +7,23 @@ import io.fluidsonic.graphql.GOperationDefinition
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 // GraphQL Spec — Directives
 // https://spec.graphql.org/draft/#sec-Language.Directives
 class DirectiveTests {
 
+	// The `Arguments?` of `Directive : @ Name Arguments?` is optional, so a directive written without an argument list
+	// must parse and carry no arguments at all.
 	@Test
 	fun testDirectiveWithoutArgs() {
-		val doc = GDocument.parse("{ field @skip(if: false) }").valueWithoutErrorsOrThrow()
+		val doc = GDocument.parse("{ field @onField }").valueWithoutErrorsOrThrow()
 		val op = doc.definitions.single() as GOperationDefinition
 		val field = op.selectionSet.selections.single() as GFieldSelection
 		assertEquals(1, field.directives.size)
-		assertEquals("skip", field.directives.single().name)
+		val directive = field.directives.single()
+		assertEquals("onField", directive.name)
+		assertTrue(directive.arguments.isEmpty(), "expected no arguments but got: ${directive.arguments}")
 	}
 
 	@Test
@@ -44,6 +49,7 @@ class DirectiveTests {
 		assertEquals("bar", field.directives[1].name)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Language.Directives.Directive-Order-Is-Significant
 	@Test
 	fun testDirectiveOrderPreserved() {
 		val doc = GDocument.parse("{ field @first @second @third }").valueWithoutErrorsOrThrow()

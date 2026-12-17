@@ -1,6 +1,11 @@
 package io.fluidsonic.graphql
 
-// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Fragments-Must-Be-Used
+// The formal specification asks only that a fragment be "the target of at least one spread in the document", but
+// graphql-js' `NoUnusedFragmentsRule` requires reachability from an *operation*, so a fragment spread only by another
+// unused fragment is still reported. The stricter reading is deliberate, and matches upstream.
+// https://spec.graphql.org/draft/#sec-Fragments-Must-Be-Used.Formal-Specification
+// https://spec.graphql.org/draft/#sec-Fragments-Must-Be-Used.Explanatory-Text
 internal class FragmentDefinitionUsageRule(context: GValidationContext) : ValidationRule(context) {
 
 	private val fragmentDefinitions = mutableListOf<GFragmentDefinition>()
@@ -20,11 +25,10 @@ internal class FragmentDefinitionUsageRule(context: GValidationContext) : Valida
 				)
 			}
 
+			// Every unused definition is reported, including two that share a name: each is a definition no operation
+			// reaches, and graphql-js reports both likewise.
 			fragmentDefinitions
 				.filterNot { referencedFragmentNames.contains(it.name) }
-				.groupBy { it.name }
-				.values
-				.map { it.first() }
 				.forEach { fragment ->
 					context.reportError(
 						message = "Fragment '${fragment.name}' is not used by any operation.",

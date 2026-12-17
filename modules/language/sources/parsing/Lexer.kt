@@ -35,8 +35,8 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		if (token.kind !== Token.Kind.END_OF_INPUT) {
 			do {
 				token = token.nextToken ?: run {
-					lookaheadLineNumber = token.lineNumber
-					lookaheadLinePosition = token.linePosition
+					lookaheadLineNumber = token.endLineNumber
+					lookaheadLinePosition = token.endLinePosition
 					lookaheadPosition = token.endPosition
 					lookaheadToken = token
 
@@ -45,19 +45,38 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 					}
 				}
 			}
+			// `Comment` is the one `Ignored` alternative that produces a token, so this loop is where it gets ignored.
+			// The other four are consumed character-wise by `skipIgnoredCharacters`.
+			// https://spec.graphql.org/draft/#sec-Language.Source-Text.Ignored-Tokens
 			while (token.kind === Token.Kind.COMMENT)
 		}
 
 		return token
 	}
 
+	/**
+	 * Reads the `BlockString` token starting at the lookahead position, applying `BlockStringValue()` to its raw
+	 * content before handing it on.
+	 *
+	 * The line terminators a block string spans are counted into locals and applied to the lexer state only once the
+	 * token has been built, so the token keeps the line and column of its opening `"""` while the *next* token still
+	 * lands on the right line — the same order graphql-js's lexer uses.
+	 */
+	// https://spec.graphql.org/draft/#sec-String-Value.Block-Strings
+	// https://spec.graphql.org/draft/#BlockString
+	// https://spec.graphql.org/draft/#BlockStringValue()
 	private fun readBlockString(): Token {
 		var position = lookaheadPosition + 3
 		var chunkStart = position
 		val rawValue = StringBuilder()
 
+		val startLineNumber = lookaheadLineNumber
+		val startLinePosition = lookaheadLinePosition
+
 		var char = readChar(position)
-		while (char.isValid()) { // FIXME handle invalid chars
+		while (char != SourceCharacter.endOfInput) {
+			// The closing `"""` terminates the token rather than being admitted as a `BlockStringCharacter`.
+			// https://spec.graphql.org/draft/#BlockStringCharacter
 			if (char eq '"' && readChar(position + 1) eq '"' && readChar(position + 2) eq '"') {
 				rawValue.appendRange(content, startIndex = chunkStart, endIndex = position)
 
@@ -65,6 +84,10 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 					kind = Token.Kind.BLOCK_STRING,
 					endPosition = position + 3,
 					value = normalizeBlockString(rawValue.toString()),
+					lineNumber = startLineNumber,
+					linePosition = startLinePosition,
+					endLineNumber = lookaheadLineNumber,
+					endLinePosition = lookaheadLinePosition,
 				)
 			}
 
@@ -78,6 +101,9 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 				++lookaheadLineNumber
 				lookaheadLinePosition = position
 			} else if (
+				// `BlockStringCharacter :: \""" ` is the production's sole escape and denotes a literal `"""` without
+				// ending the token.
+				// https://spec.graphql.org/draft/#BlockStringCharacter
 				char eq '\\' &&
 				readChar(position + 1) eq '"' &&
 				readChar(position + 2) eq '"' &&
@@ -88,7 +114,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 				position += 4
 				chunkStart = position
 			} else {
-				++position
+				position += stringCharacterLength(char = char, position = position)
 			}
 
 			char = readChar(position)
@@ -103,13 +129,29 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		SourceCharacter(content[position])
 	}
 
+	/**
+	 * Reads the `Comment` token whose `#` sits at the lookahead position.
+	 *
+	 * `CommentChar :: SourceCharacter but not LineTerminator`, so the scan stops only at a line terminator or the end
+	 * of the source and admits every other *Unicode scalar value* — including a C0 control.
+	 */
+	// https://spec.graphql.org/draft/#sec-Comments
+	// https://spec.graphql.org/draft/#Comment
+	// https://spec.graphql.org/draft/#CommentChar
+	// https://spec.graphql.org/draft/#LineTerminator
 	private fun readComment(): Token {
-		var position = lookaheadPosition
+		var position = lookaheadPosition + 1
 
-		var character: SourceCharacter
-		do {
-			character = readChar(++position)
-		} while (character.isValid() && !character.isLineBreak())
+		var character = readChar(position)
+		while (character != SourceCharacter.endOfInput && !character.isLineBreak()) {
+			position += sourceCharacterLength(
+				char = character,
+				position = position,
+				describeInvalid = { "Invalid character: ${it.toUnicodeNotation()}." },
+			)
+
+			character = readChar(position)
+		}
 
 		return makeToken(
 			kind = Token.Kind.COMMENT,
@@ -118,6 +160,29 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		)
 	}
 
+	/**
+	 * Returns the number of UTF-16 code units the `SourceCharacter` at [position] occupies — two for a well-formed
+	 * surrogate pair, one otherwise.
+	 *
+	 * Fails with a syntax error described by [describeInvalid] if [char] is an unpaired surrogate and therefore not a
+	 * *Unicode scalar value*.
+	 */
+	// https://spec.graphql.org/draft/#sec-Language.Source-Text
+	private inline fun sourceCharacterLength(char: SourceCharacter, position: Int, describeInvalid: (SourceCharacter) -> String): Int = when {
+		char.isSourceCharacter() -> 1
+		char.isLeadingSurrogate() && readChar(position + 1).isTrailingSurrogate() -> 2
+		else -> syntaxError(description = describeInvalid(char), position = position)
+	}
+
+	/** [sourceCharacterLength] with the wording graphql-js uses for a `String` or `BlockString` token's content. */
+	// https://spec.graphql.org/draft/#sec-String-Value
+	private fun stringCharacterLength(char: SourceCharacter, position: Int): Int = sourceCharacterLength(
+		char = char,
+		position = position,
+		describeInvalid = { "Invalid character within String: ${it.toUnicodeNotation()}." },
+	)
+
+	// https://spec.graphql.org/draft/#Digit
 	private fun readDigits(position: Int): Int {
 		@Suppress("NAME_SHADOWING")
 		var position = position
@@ -134,6 +199,12 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		unexpectedCharacterError(character = character, position = position)
 	}
 
+	/**
+	 * Reads the `Name` token starting at the lookahead position, taking `NameContinue` characters greedily so that
+	 * `Name`'s `[lookahead != NameContinue]` restriction holds by construction.
+	 */
+	// https://spec.graphql.org/draft/#sec-Names
+	// https://spec.graphql.org/draft/#NameContinue
 	private fun readName(): Token {
 		var position = lookaheadPosition + 1
 
@@ -149,15 +220,22 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Int-Value
+	// https://spec.graphql.org/draft/#sec-Float-Value
 	private fun readNumber(): Token {
 		var position = lookaheadPosition
 		var character = readChar(position)
 		var isFloat = false
 
+		// `IntegerPart :: NegativeSign? 0 | NegativeSign? NonZeroDigit Digit*` — the optional leading minus.
+		// https://spec.graphql.org/draft/#NegativeSign
 		if (character eq '-') {
 			character = readChar(++position)
 		}
 
+		// `IntegerPart`'s `0` alternative: a leading zero must not be followed by another digit, so `01` and `00` are
+		// both syntax errors rather than an `Int` token followed by a stray digit.
+		// https://spec.graphql.org/draft/#NonZeroDigit
 		if (character eq '0') {
 			character = readChar(++position)
 
@@ -169,6 +247,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			character = readChar(position)
 		}
 
+		// https://spec.graphql.org/draft/#FractionalPart
 		if (character eq '.') {
 			isFloat = true
 			++position
@@ -177,6 +256,9 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			character = readChar(position)
 		}
 
+		// `ExponentPart :: ExponentIndicator Sign? Digit+` — `readDigits` below is what enforces the `Digit+`, failing
+		// if the indicator (and optional sign) is not followed by at least one digit.
+		// https://spec.graphql.org/draft/#Sign
 		if (character eq 'E' || character eq 'e') {
 			isFloat = true
 
@@ -189,6 +271,10 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			character = readChar(position)
 		}
 
+		// The `IntValue`/`FloatValue` lookahead restrictions `[lookahead != {Digit, ., NameStart}]`. `Digit` is already
+		// ruled out by the greedy scans above, so refusing `.` and a `NameStart` here completes them: `1abc` is one
+		// malformed number rather than `1` followed by `abc`.
+		// https://spec.graphql.org/draft/#sec-Language.Lexical-Analysis-Syntactic-Parse
 		if (character eq '.' || character.isValidForNameStart()) {
 			unexpectedCharacterError(character = character, position = position)
 		}
@@ -200,13 +286,21 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		)
 	}
 
+	/**
+	 * Reads the `String` token whose opening `"` sits at the lookahead position.
+	 *
+	 * `StringCharacter` admits every *Unicode scalar value* except `"`, `\` and a `LineTerminator`, so a raw C0
+	 * control is part of the string's value while a raw line break ends the token unterminated.
+	 */
+	// https://spec.graphql.org/draft/#sec-String-Value
+	// https://spec.graphql.org/draft/#StringCharacter
 	private fun readString(): Token {
 		var position = lookaheadPosition + 1
 		var chunkStart = position
 		val value = StringBuilder()
 
 		var char = readChar(position)
-		while (char.isValid() && !char.isLineBreak()) { // FIXME throw if invalid char
+		while (char != SourceCharacter.endOfInput && !char.isLineBreak()) {
 			if (char eq '"') {
 				value.appendRange(content, startIndex = chunkStart, endIndex = position)
 
@@ -223,7 +317,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 				position = readEscapeSequence(position = position, value = value)
 				chunkStart = position
 			} else {
-				++position
+				position += stringCharacterLength(char = char, position = position)
 			}
 
 			char = readChar(position)
@@ -238,7 +332,8 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	 *
 	 * Fails with a syntax error if the sequence is unknown or truncated by the end of input.
 	 *
-	 * https://spec.graphql.org/draft/#sec-String-Value
+	 * https://spec.graphql.org/draft/#sec-String-Value.Static-Semantics
+	 * https://spec.graphql.org/draft/#StringCharacter
 	 */
 	private fun readEscapeSequence(position: Int, value: StringBuilder): Int {
 		val escaped = readChar(position + 1)
@@ -246,6 +341,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			invalidCharacterEscapeError(position = position, size = 1)
 		}
 
+		// https://spec.graphql.org/draft/#EscapedCharacter
 		val unescaped = when (escaped.toChar()) {
 			'"' -> '"'
 			'\\' -> '\\'
@@ -268,6 +364,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	 * Reads the *EscapedUnicode* sequence whose backslash sits at [position], dispatching between the braced
 	 * variable-width form `\u{…}` and the fixed-width form `\uXXXX`.
 	 */
+	// https://spec.graphql.org/draft/#EscapedUnicode
 	private fun readEscapedUnicode(position: Int, value: StringBuilder): Int = if (readChar(position + 2) eq '{') {
 		readEscapedUnicodeVariableWidth(position = position, value = value)
 	} else {
@@ -280,7 +377,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	 * The braced form denotes a single *Unicode scalar value* directly, so — unlike the fixed-width form — it can
 	 * never take part in a *SurrogatePair*: a braced escape denoting a lone surrogate is always a syntax error.
 	 *
-	 * https://spec.graphql.org/draft/#sec-String-Value
+	 * https://spec.graphql.org/draft/#sec-String-Value.Escape-Sequences
 	 */
 	private fun readEscapedUnicodeVariableWidth(position: Int, value: StringBuilder): Int {
 		var codePoint = 0
@@ -315,7 +412,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	 *
 	 * Both halves of a pair must use the fixed-width form; a braced escape is never accepted as either half.
 	 *
-	 * https://spec.graphql.org/draft/#sec-String-Value
+	 * https://spec.graphql.org/draft/#sec-String-Value.Static-Semantics
 	 */
 	private fun readEscapedUnicodeFixedWidth(position: Int, value: StringBuilder): Int {
 		val code = read16BitHexCode(position + 2)
@@ -368,14 +465,33 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	/** Returns the up to [size] source characters starting at [position], clamped to the end of the document. */
 	private fun escapeSequenceText(position: Int, size: Int) = content.substring(startIndex = position, endIndex = (position + size).coerceAtMost(content.length))
 
-	private fun makeToken(kind: Token.Kind, startPosition: Int = this.lookaheadPosition, endPosition: Int, value: String? = null) = Token(
+	/**
+	 * Builds a token of [kind] spanning [startPosition] until [endPosition].
+	 *
+	 * All four line-accounting parameters default to the lexer's current accounting, which is where every token but a
+	 * multi-line `BlockString` both starts and ends. That one scan advances the accounting past its own line
+	 * terminators, so it passes the position captured before the scan as [lineNumber]/[linePosition] and the advanced
+	 * one as [endLineNumber]/[endLinePosition].
+	 */
+	private fun makeToken(
+		kind: Token.Kind,
+		startPosition: Int = this.lookaheadPosition,
+		endPosition: Int,
+		value: String? = null,
+		lineNumber: Int = lookaheadLineNumber,
+		linePosition: Int = lookaheadLinePosition,
+		endLineNumber: Int = lineNumber,
+		endLinePosition: Int = linePosition,
+	) = Token(
 		kind = kind,
 		startPosition = startPosition,
 		endPosition = endPosition,
-		lineNumber = lookaheadLineNumber,
-		linePosition = lookaheadLinePosition,
+		lineNumber = lineNumber,
+		linePosition = linePosition,
 		previousToken = lookaheadToken,
 		value = value,
+		endLineNumber = endLineNumber,
+		endLinePosition = endLinePosition,
 	)
 
 	/**
@@ -402,6 +518,13 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		return token
 	}
 
+	/**
+	 * Reads the next `Token`, having first consumed the `Ignored` characters in front of it.
+	 *
+	 * The `when` below realises the `Token` production alternative by alternative. `COMMENT`, `START_OF_INPUT` and
+	 * `END_OF_INPUT` are lexer bookkeeping outside that production, as in graphql-js.
+	 */
+	// https://spec.graphql.org/draft/#sec-Language.Source-Text.Lexical-Tokens
 	private fun readToken(): Token {
 		skipIgnoredCharacters()
 
@@ -411,6 +534,10 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		}
 
 		return when (character.toChar()) {
+			// All fourteen `Punctuator` alternatives, from here through the `...` branch below. `&` and `|` are
+			// punctuators in their own right even though only `ImplementsInterfaces` and `UnionMemberTypes` use them.
+			// https://spec.graphql.org/draft/#sec-Punctuators
+			// https://spec.graphql.org/draft/#Punctuator
 			'!' -> makeToken(kind = Token.Kind.BANG, endPosition = lookaheadPosition + 1)
 			'$' -> makeToken(kind = Token.Kind.DOLLAR, endPosition = lookaheadPosition + 1)
 			'&' -> makeToken(kind = Token.Kind.AMP, endPosition = lookaheadPosition + 1)
@@ -451,6 +578,14 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		}
 	}
 
+	/**
+	 * Consumes the `Ignored` characters at the lookahead position: `UnicodeBOM`, `WhiteSpace`, `LineTerminator` and
+	 * `Comma`.
+	 *
+	 * `Comment` — the fifth alternative — is the one that produces a token, and [lookahead] is what skips it.
+	 */
+	// https://spec.graphql.org/draft/#sec-Language.Source-Text.Ignored-Tokens
+	// https://spec.graphql.org/draft/#Ignored
 	private fun skipIgnoredCharacters() {
 		var position = lookaheadPosition
 
@@ -460,9 +595,20 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 					break@loop
 
 				else -> when (val char = sourceCharacter.toChar()) {
-					'\t', ' ', ',', 0xFEFF.toChar() ->
+					// `\t` and ` ` are `WhiteSpace`; `,` is `Comma`; the BOM is `UnicodeBOM`. All four are Ignored
+					// wherever they appear between tokens, so none of them can end up inside one.
+					// https://spec.graphql.org/draft/#sec-White-Space
+					// https://spec.graphql.org/draft/#Whitespace
+					// https://spec.graphql.org/draft/#sec-Insignificant-Commas
+					// https://spec.graphql.org/draft/#Comma
+					// https://spec.graphql.org/draft/#sec-Language.Source-Text.Ignored-Tokens.Byte-Order-Mark
+					'\t', ' ', ',', unicodeByteOrderMark ->
 						++position
 
+					// `LineTerminator :: New Line | Carriage Return [lookahead != New Line] | Carriage Return New
+					// Line`. The `CR LF` pair is swallowed whole below, so it advances the line counter exactly once.
+					// https://spec.graphql.org/draft/#sec-Line-Terminators
+					// https://spec.graphql.org/draft/#LineTerminator
 					'\r', '\n' -> {
 						++position
 						++lookaheadLineNumber
@@ -496,13 +642,18 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 	private fun unexpectedCharacterError(character: SourceCharacter, position: Int): Nothing = // FIXME add expected
 		syntaxError(
 			description = when {
-				character.isValid() -> "Unexpected character $character."
+				character.isSourceCharacter() -> "Unexpected character $character."
 				else -> "Character $character is not allowed in a GraphQL document."
 			},
 			position = position,
 		)
 
 	companion object {
+
+		/** The `UnicodeBOM` production, U+FEFF. */
+		// https://spec.graphql.org/draft/#sec-Language.Source-Text.Ignored-Tokens.Byte-Order-Mark
+		// https://spec.graphql.org/draft/#UnicodeBOM
+		private const val unicodeByteOrderMark = '\uFEFF'
 
 		private const val maximumCodePoint = 0x10FFFF
 		private const val maximumBasicPlaneCodePoint = 0xFFFF
@@ -533,6 +684,7 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 		/** Length of the longest braced escape worth reading, `\u{00000000}`. */
 		private const val bracedEscapeMaximumLength = 12
 
+		// https://spec.graphql.org/draft/#HexDigit
 		private fun SourceCharacter.parseHexDigit() = when {
 			this in '0'..'9' -> value - '0'.code
 			this in 'a'..'f' -> value - 'a'.code + 10
@@ -559,10 +711,18 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			}
 		}
 
+		/**
+		 * Computes the `commonIndent` of `BlockStringValue()`: the smallest leading run of spaces and tabs across
+		 * every non-blank line *except the first*, or `0` when there is none.
+		 *
+		 * The first line is excluded because it starts right after the opening `"""` and so carries no indentation of
+		 * its own — `"""abc\n    def"""` yields `"abc\ndef"`, not `"abc\n    def"`.
+		 */
+		// https://spec.graphql.org/draft/#sec-String-Value.Block-Strings
 		private fun computeBlockStringIndentation(lines: List<String>): Int {
 			var commonIndentation = -1
 
-			for (index in lines.indices) {
+			for (index in 1 until lines.size) {
 				val line = lines[index]
 
 				val indentation = line.indexOfFirst { it != ' ' && it != '\t' }
@@ -582,25 +742,42 @@ internal class Lexer(val source: GDocumentSource.Parsable, private val maxTokens
 			return commonIndentation.coerceAtLeast(0)
 		}
 
-		private fun normalizeBlockString(value: String): String {
-			if (value.indexOfFirst { it == '\n' || it == '\r' } < 0) {
-				return value.trimStart { it == ' ' || it == '\t' }
-			}
+		/**
+		 * Whether this line is blank for the purposes of `BlockStringValue()`'s leading/trailing blank-line stripping:
+		 * empty, or composed solely of the grammar's `WhiteSpace` (Space U+0020, Horizontal Tab U+0009).
+		 *
+		 * This deliberately narrower than `String.isBlank()`, which also treats other Unicode whitespace — e.g. Form
+		 * Feed U+000C and Vertical Tab U+000B — as blank even though neither is `WhiteSpace` per the grammar. A line
+		 * containing only one of those must survive stripping as content, not be discarded as though it were blank.
+		 */
+		// https://spec.graphql.org/draft/#BlockString
+		private fun String.isBlockStringBlankLine() = all { it == ' ' || it == '\t' }
 
+		/**
+		 * Applies `BlockStringValue()` to a `BlockString` token's raw content: strips the common indentation from
+		 * every line but the first, then drops leading and trailing blank lines and joins with `\n`.
+		 *
+		 * A block string with no line terminator is returned verbatim — its single line is the excluded first line,
+		 * so both its leading and its trailing spaces survive.
+		 */
+		// https://spec.graphql.org/draft/#sec-String-Value.Block-Strings
+		// https://spec.graphql.org/draft/#sec-String-Value.Static-Semantics
+		// https://spec.graphql.org/draft/#BlockStringValue()
+		private fun normalizeBlockString(value: String): String {
 			val lines = value.lineSequence().toMutableList()
 
 			val commonIndent = computeBlockStringIndentation(lines)
 			if (commonIndent != 0) {
-				lines.forEachIndexed { index, line ->
-					lines[index] = line.substring(startIndex = commonIndent.coerceAtMost(line.length))
+				for (index in 1 until lines.size) {
+					lines[index] = lines[index].substring(startIndex = commonIndent.coerceAtMost(lines[index].length))
 				}
 			}
 
-			while (lines.isNotEmpty() && lines.last().isBlank()) {
+			while (lines.isNotEmpty() && lines.last().isBlockStringBlankLine()) {
 				lines.removeAt(lines.size - 1)
 			}
 
-			while (lines.isNotEmpty() && lines.first().isBlank()) {
+			while (lines.isNotEmpty() && lines.first().isBlockStringBlankLine()) {
 				lines.removeAt(0)
 			}
 

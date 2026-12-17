@@ -13,6 +13,8 @@ package io.fluidsonic.graphql
  * those is [validateTypeExtensionTargets]'s job, which the [GSchema] factory runs alongside this: no schema is
  * built from a document that contains one, so nothing observes the drop.
  */
+// https://spec.graphql.org/draft/#sec-Type-Extensions
+// https://spec.graphql.org/draft/#sec-Object-Extensions
 internal fun mergeTypeExtensions(typeDefinitions: List<GNamedType>, typeExtensions: List<GTypeExtension>): List<GNamedType> {
 	if (typeExtensions.isEmpty()) {
 		return typeDefinitions
@@ -29,6 +31,50 @@ internal fun mergeTypeExtensions(typeDefinitions: List<GNamedType>, typeExtensio
 	}
 
 	return types
+}
+
+/**
+ * Merges the given [directiveExtensions] into the [directiveDefinitions] they extend and returns the resulting
+ * definitions in the order in which [directiveDefinitions] lists them.
+ *
+ * A directive extension contributes nothing but directives, which are appended in document order. Two extensions of
+ * the same definition both apply, and a directive an extension repeats is appended rather than replacing the existing
+ * one: whether repeating it is legal is [validateDirectiveExtensionUniqueness]'s question, and answering it needs both
+ * occurrences to still be there.
+ *
+ * An extension of a directive that [directiveDefinitions] does not contain is dropped, exactly as [mergeTypeExtensions]
+ * drops an extension of an undefined type. Reporting it is [validateDirectiveExtensionTarget]'s job, which the
+ * [GSchema] factory runs before this: no schema is built from a document that contains one, so nothing observes the
+ * drop.
+ */
+// https://spec.graphql.org/draft/#sec-Directive-Extensions
+internal fun mergeDirectiveExtensions(
+	directiveDefinitions: List<GDirectiveDefinition>,
+	directiveExtensions: List<GDirectiveExtension>,
+): List<GDirectiveDefinition> {
+	if (directiveExtensions.isEmpty()) {
+		return directiveDefinitions
+	}
+
+	val definitions = directiveDefinitions.toMutableList()
+
+	for (directiveExtension in directiveExtensions) {
+		val index = definitions.indexOfFirst { it.name == directiveExtension.name }
+		val definition = definitions.getOrNull(index) ?: continue
+
+		definitions[index] = GDirectiveDefinition(
+			name = definition.nameNode,
+			locations = definition.locationNodes,
+			isRepeatable = definition.isRepeatable,
+			argumentDefinitions = definition.argumentDefinitions,
+			directives = definition.directives + directiveExtension.directives,
+			description = definition.descriptionNode,
+			origin = definition.origin,
+			extensions = definition.nodeExtensionsAs(),
+		)
+	}
+
+	return definitions
 }
 
 /**

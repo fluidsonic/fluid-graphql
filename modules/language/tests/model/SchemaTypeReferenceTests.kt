@@ -26,7 +26,7 @@ private fun buildErrors(sdl: String): List<String> {
 	return exception.errors.map { it.message }
 }
 
-// https://spec.graphql.org/draft/#sec-Type-References
+// https://spec.graphql.org/draft/#sec-Type-References.Semantics
 class SchemaTypeReferenceTests {
 
 	@Test

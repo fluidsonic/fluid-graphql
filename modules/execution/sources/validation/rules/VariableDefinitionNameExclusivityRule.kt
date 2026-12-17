@@ -1,8 +1,13 @@
 package io.fluidsonic.graphql
 
-// https://spec.graphql.org/draft/#sec-Fragment-Name-Uniqueness
+// https://spec.graphql.org/draft/#sec-Variable-Uniqueness
+// https://spec.graphql.org/draft/#sec-Variable-Uniqueness.Formal-Specification
 internal class VariableDefinitionNameExclusivityRule(context: GValidationContext) : ValidationRule(context) {
 
+	// The specification's `FragmentDefinition` production carries no `VariablesDefinition`, and graphql@17.0.2 refuses
+	// to parse one unless `experimentalFragmentArguments` is set — so this branch tracks no spec clause. It is a
+	// deliberate superset covering fluid's parser extension (`modules/language/sources/parsing/Parser.kt`), which
+	// always accepts fragment variable definitions.
 	override fun onFragmentDefinition(definition: GFragmentDefinition, visit: GValidationVisit) {
 		definition.variableDefinitions
 			.groupBy { it.name }

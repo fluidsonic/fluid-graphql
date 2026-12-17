@@ -10,7 +10,11 @@
  * Verified against graphql@17.0.2. The Kotlin analogue of that predicate is `Iterable`, `Sequence` and
  * the array types — see `listElementsOrNull` in `DefaultFieldSelectionExecutor`.
  *
- * https://spec.graphql.org/draft/#sec-Errors.Execution-Errors
+ * That refusal is §3.11.1's own sentence — "if a non-list is returned, the coercion should fail" — which the whole
+ * file exercises.
+ *
+ * https://spec.graphql.org/draft/#CompleteValue()
+ * https://spec.graphql.org/draft/#sec-List.Result-Coercion
  */
 // The unsigned array fixtures below are the point of those cases — `listElementsOrNull` accepts them because they
 // implement `Collection` — so the opt-in is deliberate rather than something to work around.

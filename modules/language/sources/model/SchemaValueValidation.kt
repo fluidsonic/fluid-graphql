@@ -100,11 +100,18 @@ internal fun GSchema.collectValueErrors(
 		}
 	}
 
-	// We don't support variables here yet.
+	// §5.6.1's Formal Specification checks a literal "with the assumption that any variableUsage nested within value
+	// will represent a runtime value valid for usage in its position": §5.8.5 All Variable Usages Are Allowed checks
+	// the variable's type and CoerceVariableValues checks its runtime value, so nothing is left to check here.
+	// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type.Formal-Specification
 	if (value is GVariableRef) {
 		return null
 	}
 
+	// This generic non-null/null branch is also what enforces §5.6.4's second clause — "the value of that input field
+	// must not be the null literal" — because an input object field's value is checked here after the recursion below
+	// has unwrapped to it, exactly as graphql-js reaches it from `ValuesOfCorrectTypeRule`.
+	// https://spec.graphql.org/draft/#sec-Input-Object-Required-Fields.Formal-Specification
 	if (type is GNonNullType && value is GNullValue) {
 		reportError()
 
@@ -112,6 +119,9 @@ internal fun GSchema.collectValueErrors(
 	}
 
 	val isValidValue = when (val namedType = type.nullableType) {
+		// "GraphQL has a constant literal to represent enum input values. … a string literal must not be accepted
+		// in its place." Refusing every `GValue` but `GEnumValue` here is where that ban becomes a request error.
+		// https://spec.graphql.org/draft/#sec-Enums.Input-Coercion
 		is GEnumType ->
 			when (value) {
 				is GEnumValue ->
@@ -134,8 +144,14 @@ internal fun GSchema.collectValueErrors(
 			when (value) {
 				is GObjectValue -> {
 					// Only syntactic fields can be counted here. The runtime value of a variable is unknown at
-					// validation time and is therefore checked again during coercion.
+					// validation time and is therefore checked again during coercion. §5.6.1's Counter Example
+					// № 168 case 5 also calls `{ dog: $dog }` invalid when `$dog` is a nullable variable,
+					// because the OneOf field's value must be non-null. Neither this check nor graphql@17.0.2
+					// reports it — the field count is satisfied and only a literal `null` is refused; a nullable
+					// variable that resolves to null is caught by input coercion instead. Verified against
+					// graphql@17.0.2.
 					// https://spec.graphql.org/draft/#sec-OneOf-Input-Objects.Input-Coercion
+					// https://spec.graphql.org/draft/#sec-Values-of-Correct-Type
 					if (namedType.directive(GLanguage.defaultOneOfDirective.name) !== null) {
 						val field = value.arguments.distinctBy { it.name }.singleOrNull()
 						if (field === null || field.value is GNullValue) {
@@ -143,6 +159,12 @@ internal fun GSchema.collectValueErrors(
 						}
 					}
 
+					// §5.6.4's first clause — "for each field in fields, if field's type is non-null and has no default
+					// value, an input field of that name must be provided". This is the section's only producer, at
+					// every position a literal can occupy: the wrapped type was unwrapped above, so a non-null, list
+					// or nested position reaches it just as a directly nullable one does.
+					// https://spec.graphql.org/draft/#sec-Input-Object-Required-Fields
+					// https://spec.graphql.org/draft/#sec-Input-Object-Required-Fields.Formal-Specification
 					for (argumentDefinition in namedType.argumentDefinitions.lastOfEachName()) {
 						if (argumentDefinition.isRequired()) {
 							if (value.argument(argumentDefinition.name) === null) {
@@ -164,9 +186,12 @@ internal fun GSchema.collectValueErrors(
 								scalarLiteralCoercionOverride = scalarLiteralCoercionOverride,
 								errors = errors ?: mutableListOf<GError>().also { errors = it },
 							)
-						} else {
-							reportError()
 						}
+						// An unknown field is §5.6.2 Input Object Field Names' business, reported by
+						// `ObjectFieldExistenceRule`. Rejecting the *container* here too would report the input
+						// object value itself as invalid merely because one of its fields was unknown, which
+						// graphql-js does not do.
+						// https://spec.graphql.org/draft/#sec-Input-Object-Field-Names
 					}
 
 					true
@@ -185,6 +210,9 @@ internal fun GSchema.collectValueErrors(
 				-> false
 			}
 
+		// A non-list value in a list position is valid: it coerces to a list of size one, so this rule must not
+		// refuse it either. That acceptance is the validation-side twin of the two input converters' list arms.
+		// https://spec.graphql.org/draft/#sec-List.Input-Coercion
 		is GListType ->
 			when (value) {
 				is GListValue -> {

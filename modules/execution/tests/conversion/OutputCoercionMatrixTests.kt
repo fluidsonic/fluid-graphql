@@ -9,6 +9,13 @@
  * A changed cell is a BEHAVIOURAL CHANGE. Investigate it and decide deliberately whether the new
  * behaviour is wanted; never re-paste an actual value to make the test green again.
  *
+ * Six cells are the exception to "not what the specification requires" and MUST NOT change:
+ * `"Int <- Boolean true"` and `"Int <- String '1'"` are §3.5.1's own worked examples of permitted internal-type
+ * coercion, and `"Int <- Double 1.5"`, `"Int <- Float 1.5f"`, `"Int <- Long Long.MAX_VALUE"` and
+ * `"Int <- ULong ULong.MAX_VALUE"` are its mandate that a lossy coercion must raise a field error.
+ * https://spec.graphql.org/draft/#sec-Scalars.Result-Coercion-and-Serialization
+ * https://spec.graphql.org/draft/#sec-String.Result-Coercion
+ *
  * Notable characterised behaviour:
  *   - Output coercion is deliberately lenient, mirroring graphql-js: `Int` and `Float` accept a
  *     `Boolean` and a numeric `String`, `Boolean` accepts any finite number, and `String` renders any
@@ -16,8 +23,9 @@
  *     differ in exactly those cells.
  *   - `Int <- String …` parses with JS `Number(string)` semantics, so `"1"` is accepted and `"abc"` is not.
  *   - Non-finite `Double`s are rejected by every built-in scalar.
- *   - Enum output has no coercion of its own: `coerceLeafValue` passes the resolved value through
- *     unvalidated. The `Color` rows are therefore identical to the `Custom` scalar rows.
+ *   - Enum output has a coercion of its own: `coerceLeafValue` accepts only a `String` naming one of the
+ *     declared values and rejects everything else, so `Color <- String 'RED'` is the one `Color` row that
+ *     passes. A `Custom` scalar with no coercion attached really is a pass-through, so the two differ.
  *   - The scalar contributes only the bare parenthetical; the surrounding wording and the JVM qualified
  *     class name come from `OutputConverter.Context.invalid`.
  */
@@ -122,6 +130,7 @@ private suspend fun outputMatrix(typeNames: List<String>): Map<String, String> =
 }
 
 /** Every finite number is truthy unless it is zero; only the non-finite ones are rejected. */
+// https://spec.graphql.org/draft/#sec-Boolean.Result-Coercion
 private val expectedBooleanCells = mapOf(
 	"Boolean <- Boolean true" to "Boolean:true",
 	"Boolean <- Boolean false" to "Boolean:false",
@@ -154,6 +163,7 @@ private val expectedBooleanCells = mapOf(
 	"Boolean <- String 'RED'" to outputError("Boolean", "Boolean cannot represent a non boolean value: \"RED\"", "kotlin.String: RED"),
 )
 
+// https://spec.graphql.org/draft/#sec-Float.Result-Coercion
 private val expectedFloatCells = mapOf(
 	"Float <- Boolean true" to "Double:1.0",
 	"Float <- Boolean false" to "Double:0.0",
@@ -187,6 +197,7 @@ private val expectedFloatCells = mapOf(
 	"Float <- String 'RED'" to outputError("Float", "Float cannot represent non numeric value: \"RED\"", "kotlin.String: RED"),
 )
 
+// https://spec.graphql.org/draft/#sec-ID.Result-Coercion
 private val expectedIdCells = mapOf(
 	"ID <- Boolean true" to outputError("ID", "ID cannot represent value: true", "kotlin.Boolean: true"),
 	"ID <- Boolean false" to outputError("ID", "ID cannot represent value: false", "kotlin.Boolean: false"),
@@ -217,6 +228,7 @@ private val expectedIdCells = mapOf(
 )
 
 /** `Int` has two distinct messages: a value that is not a whole number, and one that will not fit. */
+// https://spec.graphql.org/draft/#sec-Int.Result-Coercion
 private val expectedIntCells = mapOf(
 	"Int <- Boolean true" to "Int:1",
 	"Int <- Boolean false" to "Int:0",
@@ -281,37 +293,47 @@ private val expectedStringCells = mapOf(
 )
 
 /**
- * UNVALIDATED PASS-THROUGH: `coerceLeafValue` has no coercion for `GEnumType`, so every resolved value
- * reaches the response untouched — including values that are not enum value names at all. Deliberately
- * identical to [expectedCustomScalarCells].
+ * An enum's result coercion accepts only a `String` naming one of its declared values, so `"RED"` is the single
+ * cell that passes and every other value is this field's execution error. Mirrors fluid's enum *input* coercion,
+ * and matches graphql@17.0.2, which answers `Enum "Color" cannot represent value: <value>` for each of these
+ * (fluid's wording is its own, the same wording a failing scalar result coercion already uses).
+ *
+ * Deliberately NOT identical to [expectedCustomScalarCells] any more: a custom scalar with no coercion attached
+ * really does pass everything through, but an enum has a coercion of its own.
+ * https://spec.graphql.org/draft/#sec-Value-Completion.Coercing-Results
+ * https://spec.graphql.org/draft/#CoerceResult()
  */
-private val expectedEnumCells = mapOf(
-	"Color <- Boolean true" to "Boolean:true",
-	"Color <- Boolean false" to "Boolean:false",
-	"Color <- Byte 1" to "Byte:1",
-	"Color <- Short 1" to "Short:1",
-	"Color <- Int 1" to "Int:1",
-	"Color <- Int -1" to "Int:-1",
-	"Color <- Long 1L" to "Long:1",
-	"Color <- Long Long.MAX_VALUE" to "Long:9223372036854775807",
-	"Color <- Float 1.5f" to "Float:1.5",
-	"Color <- Double 1.5" to "Double:1.5",
-	"Color <- Double 1.0" to "Double:1.0",
-	"Color <- Double NaN" to "Double:NaN",
-	"Color <- Double POSITIVE_INFINITY" to "Double:Infinity",
-	"Color <- Double NEGATIVE_INFINITY" to "Double:-Infinity",
-	"Color <- UByte 1u" to "UByte:1",
-	"Color <- UShort 1u" to "UShort:1",
-	"Color <- UInt 1u" to "UInt:1",
-	"Color <- ULong 1uL" to "ULong:1",
-	"Color <- ULong ULong.MAX_VALUE" to "ULong:18446744073709551615",
-	"Color <- String '1'" to "String:1",
-	"Color <- String 'abc'" to "String:abc",
-	"Color <- String ''" to "String:",
-	"Color <- List listOf(1)" to "List:[1]",
-	"Color <- Map mapOf('a' to 1)" to "Map:{a=1}",
-	"Color <- String 'RED'" to "String:RED",
-)
+private val expectedEnumCells = enumCells(
+	"Boolean true" to "kotlin.Boolean: true",
+	"Boolean false" to "kotlin.Boolean: false",
+	"Byte 1" to "kotlin.Byte: 1",
+	"Short 1" to "kotlin.Short: 1",
+	"Int 1" to "kotlin.Int: 1",
+	"Int -1" to "kotlin.Int: -1",
+	"Long 1L" to "kotlin.Long: 1",
+	"Long Long.MAX_VALUE" to "kotlin.Long: 9223372036854775807",
+	"Float 1.5f" to "kotlin.Float: 1.5",
+	"Double 1.5" to "kotlin.Double: 1.5",
+	"Double 1.0" to "kotlin.Double: 1.0",
+	"Double NaN" to "kotlin.Double: NaN",
+	"Double POSITIVE_INFINITY" to "kotlin.Double: Infinity",
+	"Double NEGATIVE_INFINITY" to "kotlin.Double: -Infinity",
+	"UByte 1u" to "kotlin.UByte: 1",
+	"UShort 1u" to "kotlin.UShort: 1",
+	"UInt 1u" to "kotlin.UInt: 1",
+	"ULong 1uL" to "kotlin.ULong: 1",
+	"ULong ULong.MAX_VALUE" to "kotlin.ULong: 18446744073709551615",
+	"String '1'" to "kotlin.String: 1",
+	"String 'abc'" to "kotlin.String: abc",
+	"String ''" to "kotlin.String: ",
+	"List listOf(1)" to "java.util.Collections.SingletonList: [1]",
+	"Map mapOf('a' to 1)" to "java.util.Collections.SingletonMap: {a=1}",
+) + mapOf("Color <- String 'RED'" to "String:RED")
+
+/** Builds the `Color <- …` rows that fail, all with the same details and differing only in the rendered value. */
+private fun enumCells(vararg rejected: Pair<String, String>): Map<String, String> = rejected.associate { (label, resolvedValue) ->
+	"Color <- $label" to outputError(ENUM_TYPE, "valid values: BLUE, GREEN, RED", resolvedValue)
+}
 
 /** A custom scalar's default output coercion is the identity, so it too passes everything through. */
 private val expectedCustomScalarCells = mapOf(

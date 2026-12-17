@@ -56,7 +56,6 @@ class DocumentTests {
 					__typename
 				}
 
-
 				query (${'$'}variable: [Type!]!) @foo(a: ${'$'}variable) {
 					...fragment
 					foo @foo(a: {
@@ -69,14 +68,12 @@ class DocumentTests {
 					}
 				}
 
-
 				mutation {
 					addUser(emailAddress: "foo@bar.com", password: "secret") {
 						id
 						name
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}

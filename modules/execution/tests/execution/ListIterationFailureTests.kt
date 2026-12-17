@@ -76,11 +76,15 @@ private suspend fun executeWithHandler(source: String): Handled {
 	)
 }
 
-// No `locations`: the handler decides what its `GError` carries, and only the error's `path` is stamped on
-// afterwards. A resolver throw is reported exactly the same way, which is the consistency that matters here —
-// upstream does attach the field's location, because it constructs the error itself rather than delegating.
+// `locations` and `path` are both stamped on afterwards when the handler's `GError` carries neither: the
+// specification says an error should report where in the document it was raised, and a handler that wants a
+// different position sets `nodes` or `origins` itself. A resolver throw is reported exactly the same way, which
+// is the consistency that matters here, and it is what upstream answers too.
+// Every document below is `{ <field> }`, so the field selection starts at line 1, column 3.
+// https://spec.graphql.org/draft/#sec-Errors.Error-Result-Format
 private fun expectedError(message: String, path: List<Any>) = mapOf(
 	"message" to message,
+	"locations" to listOf(mapOf("line" to 1, "column" to 3)),
 	"path" to path,
 )
 

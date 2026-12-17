@@ -3,7 +3,11 @@ package testing
 import io.fluidsonic.graphql.FragmentTypeConditionExistenceRule
 import kotlin.test.Test
 
-class FragmentTypeConditionExistenceRuleTest {
+// GraphQL Spec — Fragment Spread Type Existence
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Type-Existence
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Type-Existence.Formal-Specification
+// https://spec.graphql.org/draft/#sec-Fragment-Spread-Type-Existence.Explanatory-Text
+class Sec5_5_2_FragmentSpreadTypeExistenceTests {
 
 	@Test
 	fun testAcceptsInlineFragmentOnExistingType() {
@@ -30,6 +34,7 @@ class FragmentTypeConditionExistenceRuleTest {
 		)
 	}
 
+	// Example № 149.
 	@Test
 	fun testAcceptsFragmentsDefinitionOnExistingType() {
 		assertValidationRule(
@@ -76,6 +81,7 @@ class FragmentTypeConditionExistenceRuleTest {
 		)
 	}
 
+	// Counter Example № 150.
 	@Test
 	fun testRejectsFragmentDefinitionOnNonexistentType() {
 		assertValidationRule(
@@ -97,6 +103,31 @@ class FragmentTypeConditionExistenceRuleTest {
 			""",
 			schema = """
 				|type Query { id: ID }
+				|type Dog { name: String }
+			""",
+		)
+	}
+
+	// An inline fragment reached inside an operation rather than inside a fragment definition — the same hook, but the
+	// only shape that proves the rule does not depend on a surrounding fragment definition.
+	@Test
+	fun testRejectsInlineFragmentOnNonexistentTypeInsideOperation() {
+		assertValidationRule(
+			rule = ::FragmentTypeConditionExistenceRule,
+			errors = listOf(
+				"""
+					A fragment spread must be specified on a type that exist in the schema.
+
+					<document>:1:16
+					1 | { dog { ... on Nope { name } } }
+					  |                ^
+				""",
+			),
+			document = """
+				|{ dog { ... on Nope { name } } }
+			""",
+			schema = """
+				|type Query { dog: Dog }
 				|type Dog { name: String }
 			""",
 		)

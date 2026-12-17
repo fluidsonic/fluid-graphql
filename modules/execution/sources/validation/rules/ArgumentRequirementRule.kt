@@ -1,5 +1,8 @@
 package io.fluidsonic.graphql
 
+// https://spec.graphql.org/draft/#sec-Required-Arguments
+// Arguments are provided to both fields and directives, and this check applies in both cases.
+// https://spec.graphql.org/draft/#sec-Validation.Arguments
 internal class ArgumentRequirementRule(context: GValidationContext) : ValidationRule(context) {
 
 	override fun onDirective(directive: GDirective, visit: GValidationVisit) {

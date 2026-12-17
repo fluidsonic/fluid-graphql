@@ -69,12 +69,12 @@ public sealed interface GExceptionOrigin {
  *
  * `null` for [GExceptionOrigin.InputValueCoercer] even though it carries a [GExceptionOrigin.path]: that
  * path names a *variable*, and a variable failure is a request error whose response has no `data` for a path
- * to index into. The specification defines `path` as "the path of the response field which experienced the
- * error", so reporting a variable name there would be a category error.
+ * to index into. The specification defines `path` as "a response path which describes the response position
+ * which raised the error", so reporting a variable name there would be a category error.
  *
  * `null` too whenever the path is empty, since the root position is not a field.
  */
-// https://spec.graphql.org/draft/#sec-Errors
+// https://spec.graphql.org/draft/#sec-Errors.Error-Result-Format
 internal val GExceptionOrigin.responseFieldPath: GPath?
 	get() = when (this) {
 		is GExceptionOrigin.InputValueCoercer -> null

@@ -49,6 +49,10 @@ private fun buildableKitchenSinkSchema(): GSchema = GSchema.parse((kitchenSinkSc
 // https://spec.graphql.org/draft/#sec-Type-System-Extensions
 class KitchenSinkSchemaExtensionTests {
 
+	// The fixture redefines `Foo.seven` in an extension, so it is an invalid schema — `schema.validate()` reports
+	// `Field "Foo.seven" can only be defined once.`, as graphql-js's `validateSDL()` does. Construction and validation
+	// are separate steps here, so the merged shape stays observable; the two `seven` assertions below therefore
+	// describe what error recovery prints, not something the extensions section requires.
 	@Test
 	fun testToStringOfKitchenSinkSchemaHasNoExtensions() {
 		val schema = buildableKitchenSinkSchema()
@@ -73,14 +77,17 @@ class KitchenSinkSchemaExtensionTests {
 		)
 		assertTrue(
 			printed.contains("seven(argument: [String]): Type"),
-			"GSchema.toString() must print the field definition contributed by an extension that collides with the base:\n$printed",
+			"Error recovery keeps the field definition contributed by an extension that collides with the base:\n$printed",
 		)
 		assertFalse(
 			printed.contains("seven(argument: Int = null): Type"),
-			"GSchema.toString() must not print the field definition that an extension replaced:\n$printed",
+			"Error recovery drops the field definition that the colliding extension replaced:\n$printed",
 		)
 	}
 
+	// The fixture redefines `Foo.seven` in an extension, so it is an invalid schema that `schema.validate()` rejects
+	// with `Field "Foo.seven" can only be defined once.` The two `seven` assertions below pin the shape error recovery
+	// leaves behind; the interface and directive assertions after them are the extensions section's own requirements.
 	@Test
 	fun testKitchenSinkSchemaMergesObjectTypeExtensions() {
 		val schema = buildableKitchenSinkSchema()
@@ -90,12 +97,12 @@ class KitchenSinkSchemaExtensionTests {
 		assertEquals(
 			actual = fooType.fieldDefinitions.map { it.name },
 			expected = listOf("one", "two", "three", "four", "five", "six", "seven"),
-			message = "The colliding `seven` field of `Foo` must be replaced in place, keeping its original position.",
+			message = "Error recovery replaces the colliding `seven` field of `Foo` in place, keeping its original position.",
 		)
 		assertEquals(
 			actual = fooType.fieldDefinition("seven")?.argumentDefinitions?.single()?.type?.toString(),
 			expected = "[String]",
-			message = "The extension's `seven` field definition must win over the base one.",
+			message = "Error recovery keeps the extension's `seven` field definition rather than the base one.",
 		)
 		assertEquals(
 			actual = fooType.interfaces.map { it.name },
@@ -109,6 +116,7 @@ class KitchenSinkSchemaExtensionTests {
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Interface-Extensions
 	@Test
 	fun testKitchenSinkSchemaMergesInterfaceTypeExtensions() {
 		val schema = buildableKitchenSinkSchema()

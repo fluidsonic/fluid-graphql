@@ -13,13 +13,16 @@ import io.fluidsonic.graphql.schema
 import io.fluidsonic.graphql.validate
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 // Gate A — a request error omits the "data" key entirely, an execution error keeps it.
-// https://spec.graphql.org/draft/#sec-Response
+// https://spec.graphql.org/draft/#sec-Response-Format
+// https://spec.graphql.org/draft/#sec-Request-Error-Result
 // https://spec.graphql.org/draft/#sec-Errors
+// https://spec.graphql.org/draft/#sec-Errors.Request-Errors
 class RequestErrorResponseShapeTests {
 
 	private val querySchema = GraphQL.schema {
@@ -108,7 +111,35 @@ class RequestErrorResponseShapeTests {
 		assertTrue(result.containsKey("errors"))
 	}
 
-	// --- Request error kind 6: validation failure.
+	// --- Request error kind 6: a subscription operation.
+	//
+	// fluid never answers a *response stream*. A subscription is refused with a request error result by decision
+	// (see the `GExecutor` KDoc), which is the only §7.1 shape it can take. The schema below declares a
+	// Subscription root type on purpose: a schema without one is refused earlier, by
+	// "Schema is not configured for subscription operations.", and would pin the wrong branch.
+	// https://spec.graphql.org/draft/#sec-Response-Format
+	// https://spec.graphql.org/draft/#sec-Response-Format.Response-Stream
+	@Test
+	fun testSubscriptionAgainstSchemaWithSubscriptionRoot_omitsDataKey() = runTest {
+		val schema = GraphQL.schema {
+			Query {
+				field("hello" of String) { resolve { "world" } }
+			}
+
+			Subscription {
+				field("ticks" of Int) { resolve { 1 } }
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute("subscription { ticks }"))
+
+		assertFalse(result.containsKey("data"), "expected the 'data' key to be absent but got: $result")
+		val errors = result["errors"] as List<*>
+		assertEquals(actual = errors.size, expected = 1)
+		assertEquals(actual = (errors.single() as Map<*, *>)["message"], expected = "Subscription operations are not yet supported.")
+	}
+
+	// --- Request error kind 7: validation failure.
 
 	@Test
 	fun testValidationErrorsAreRequestErrors() {
@@ -190,6 +221,78 @@ class RequestErrorResponseShapeTests {
 
 		assertTrue(result.containsKey("data"), "expected the 'data' key to be present but got: $result")
 		assertNull(result["data"])
+		assertTrue(result.containsKey("errors"))
+	}
+
+	// --- The request error result's own shape: "errors" is the only *required* entry, it must not be empty, and
+	// the map "must not contain a `data` entry". The key-set equality pins all three at once.
+	// https://spec.graphql.org/draft/#sec-Request-Error-Result
+	@Test
+	fun testParseFailure_errorsListIsNonEmpty() = runTest {
+		val executor = GExecutor.default(schema = querySchema)
+		val result = executor.serializeResult(executor.execute("{ { }"))
+
+		assertEquals(actual = result.keys, expected = setOf("errors"))
+		val errors = result["errors"] as List<*>
+		assertTrue(errors.isNotEmpty())
+
+		for (error in errors) {
+			val entries = error as Map<*, *>
+			assertTrue((entries["message"] as String).isNotBlank(), "every error must describe itself: $entries")
+		}
+	}
+
+	// "prevents execution from beginning" — nothing may be resolved once validation has reported a violation.
+	// https://spec.graphql.org/draft/#sec-Errors.Request-Errors
+	@Test
+	fun testValidationFailure_haltsExecution() = runTest {
+		var resolverCalls = 0
+		val schema = GraphQL.schema {
+			Query {
+				field("hello" of String) {
+					resolve {
+						resolverCalls += 1
+						"world"
+					}
+				}
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		// The `documentSource` overload validates, and `unknownField` is not defined on Query.
+		val result = executor.serializeResult(executor.execute("{ hello unknownField }"))
+
+		assertEquals(actual = resolverCalls, expected = 0, message = "no field may be resolved once validation failed")
+		assertFalse(result.containsKey("data"), "expected the 'data' key to be absent but got: $result")
+		assertTrue(result.containsKey("errors"))
+	}
+
+	// "If variable coercion fails, the operation fails without execution." The absent "data" key alone does not say
+	// that: a run that executed everything and then discarded the data would look identical. The resolver counter is
+	// what makes the "without execution" claim.
+	// https://spec.graphql.org/draft/#sec-Coercing-Variable-Values
+	// https://spec.graphql.org/draft/#CoerceVariableValues()
+	@Test
+	fun testVariableCoercionFailureHaltsExecution() = runTest {
+		var resolverCalls = 0
+		val schema = GraphQL.schema {
+			Query {
+				field("echoInt" of String) {
+					argument("value" of Int)
+					resolve {
+						resolverCalls += 1
+
+						"echoed"
+					}
+				}
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(
+			executor.execute("query(\$v: Int) { echoInt(value: \$v) }", variableValues = mapOf("v" to "not-an-int")),
+		)
+
+		assertEquals(actual = resolverCalls, expected = 0, message = "no field may be resolved once variable coercion failed")
+		assertFalse(result.containsKey("data"), "expected the 'data' key to be absent but got: $result")
 		assertTrue(result.containsKey("errors"))
 	}
 

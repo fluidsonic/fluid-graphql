@@ -7,6 +7,7 @@ import io.fluidsonic.graphql.GCustomScalarType
 import io.fluidsonic.graphql.GDirective
 import io.fluidsonic.graphql.GDirectiveArgumentDefinition
 import io.fluidsonic.graphql.GDirectiveDefinition
+import io.fluidsonic.graphql.GDirectiveExtension
 import io.fluidsonic.graphql.GDocument
 import io.fluidsonic.graphql.GEnumType
 import io.fluidsonic.graphql.GEnumTypeExtension
@@ -83,6 +84,7 @@ internal val nodeKindCorpus: List<NodeKindCase> = listOf(
 	NodeKindCase(GDirective(name = "directive"), "onDirective"),
 	NodeKindCase(GDirectiveArgumentDefinition(name = "argument", type = GTypeRef("Int")), "onArgumentDefinition"),
 	NodeKindCase(GDirectiveDefinition(name = GName("directive"), locations = listOf(GName("FIELD"))), "onDirectiveDefinition"),
+	NodeKindCase(GDirectiveExtension(name = "directive", directives = listOf(GDirective(name = "applied"))), "onDirectiveExtension"),
 	NodeKindCase(GDocument(definitions = emptyList()), "onDocument"),
 	NodeKindCase(GEnumType(name = "Enum", values = emptyList()), "onEnumType"),
 	NodeKindCase(GEnumTypeExtension(name = "Enum", values = emptyList()), "onEnumTypeExtension"),

@@ -29,7 +29,7 @@ private fun buildErrors(sdl: String): List<String> {
 	return exception.errors.map { it.message }
 }
 
-// https://spec.graphql.org/draft/#sec-Schema
+// https://spec.graphql.org/draft/#sec-Root-Operation-Types
 class SchemaDefinitionUniquenessTests {
 
 	@Test
@@ -93,11 +93,69 @@ class SchemaDefinitionUniquenessTests {
 		assertEquals(actual = schema.mutationType?.name, expected = "B")
 	}
 
+	// §3.3.2 says "The Schema must already be defined", but §3.3.1.1 makes a schema definition optional — the default
+	// root type names always define one — so the requirement is vacuous for SDL. graphql@17.0.2 likewise reports
+	// nothing from either `validateSDL` or `validateSchema` for this document.
+	// https://spec.graphql.org/draft/#sec-Schema-Extension.Schema-Validation
 	@Test
 	fun schemaExtensionWithoutASchemaDefinition_isAccepted() {
 		val schema = schemaOf("extend schema { mutation: B } type Query { x: Int } type B { y: Int }")
 
 		assertEquals(actual = schema.queryType?.name, expected = "Query")
 		assertEquals(actual = schema.mutationType?.name, expected = "B")
+	}
+
+	// "There must be at most one Root Operation Type of each kind." A document declaring one kind twice cannot say
+	// which declaration governs, which is fluid's definition of a structural problem — so this is refused by the
+	// factory rather than reported by `validate()`, and the first-wins/last-wins precedence question never arises.
+	//
+	// graphql@17.0.2's `validateSDL` reports the identical message for each document below.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	// https://spec.graphql.org/draft/#sec-Schema-Extension
+	@Test
+	fun duplicateQueryTypeInOneSchemaDefinition_throwsFromFactory() {
+		assertEquals(
+			actual = buildErrors("schema { query: A query: B } type A { a: Int } type B { b: Int }"),
+			expected = listOf("There can be only one query type in schema."),
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	@Test
+	fun duplicateMutationTypeAcrossDefinitionAndExtension_throwsFromFactory() {
+		assertEquals(
+			actual = buildErrors("schema { query: A mutation: A } extend schema { mutation: B } type A { a: Int } type B { b: Int }"),
+			expected = listOf("There can be only one mutation type in schema."),
+		)
+	}
+
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	@Test
+	fun duplicateQueryTypeAcrossTwoExtensions_throwsFromFactory() {
+		assertEquals(
+			actual = buildErrors("extend schema { query: A } extend schema { query: B } type A { a: Int } type B { b: Int }"),
+			expected = listOf("There can be only one query type in schema."),
+		)
+	}
+
+	// One error per repeat beyond the first, matching the `validateLoneSchemaDefinition` convention above.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	@Test
+	fun everyRepeatOfOneOperationTypeBeyondTheFirst_isReported() {
+		assertEquals(
+			actual = buildErrors("schema { query: A query: B query: C } type A { a: Int } type B { b: Int } type C { c: Int }"),
+			expected = listOf("There can be only one query type in schema.", "There can be only one query type in schema."),
+		)
+	}
+
+	// The error names both the first declaration and the repeat, which is the two-node shape upstream's `locations`
+	// carry.
+	// https://spec.graphql.org/draft/#sec-Root-Operation-Types
+	@Test
+	fun duplicateOperationTypeError_carriesBothDeclarations() {
+		val document = GDocument.parse("schema { query: A query: B } type A { a: Int } type B { b: Int }").valueOrThrow()
+		val exception = assertFailsWith<GErrorException> { GSchema(document) }
+
+		assertEquals(actual = exception.errors.single().nodes.size, expected = 2)
 	}
 }

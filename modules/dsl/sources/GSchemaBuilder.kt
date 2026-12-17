@@ -269,15 +269,24 @@ public interface GSchemaBuilder {
 	 *     on(FIELD_DEFINITION or OBJECT)
 	 * }
 	 * ```
+	 *
+	 * A directive definition may itself carry directives — the draft's `DirectiveDefinition` production has a
+	 * `DirectivesConst?` slot — so [deprecated] and [directive] apply here as they do to any other definition.
 	 */
+	// https://spec.graphql.org/draft/#DirectiveDefinition
 	@SchemaBuilderDsl
 	public interface DirectiveDefinitionBuilder :
 		NodeBuilder,
 		ArgumentDefinitionContainer,
-		DescriptionContainer {
+		DeprecationContainer,
+		DescriptionContainer,
+		DirectiveContainer {
 
 		/** Directive location: argument definition. */
 		public val ARGUMENT_DEFINITION: DirectiveLocation
+
+		/** Directive location: directive definition. */
+		public val DIRECTIVE_DEFINITION: DirectiveLocation
 
 		/** Directive location: enum type definition. */
 		public val ENUM: DirectiveLocation

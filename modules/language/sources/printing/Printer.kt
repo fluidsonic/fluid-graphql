@@ -14,6 +14,7 @@ internal object Printer {
 			is GBooleanValue -> writeNode(node)
 			is GDirective -> writeNode(node)
 			is GDirectiveDefinition -> writeNode(node)
+			is GDirectiveExtension -> writeNode(node)
 			is GDocument -> writeNode(node)
 			is GEnumType -> writeNode(node)
 			is GEnumTypeExtension -> writeNode(node)
@@ -62,6 +63,7 @@ internal object Printer {
 		writeNode(argument.value)
 	}
 
+	// https://spec.graphql.org/draft/#InputValueDefinition
 	private fun IndentingWriter.writeNode(definition: GArgumentDefinition) {
 		definition.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -97,6 +99,7 @@ internal object Printer {
 		writeRaw("directive @")
 		writeNode(definition.nameNode)
 		writeArgumentDefinitions(definition.argumentDefinitions)
+		writeDirectives(definition.directives)
 
 		if (definition.isRepeatable) {
 			writeRaw(" repeatable")
@@ -110,6 +113,12 @@ internal object Printer {
 
 			writeNode(location)
 		}
+	}
+
+	private fun IndentingWriter.writeNode(extension: GDirectiveExtension) {
+		writeRaw("extend directive @")
+		writeNode(extension.nameNode)
+		writeDirectives(extension.directives)
 	}
 
 	private fun IndentingWriter.writeNode(document: GDocument) {
@@ -134,7 +143,6 @@ internal object Printer {
 		writeRaw("enum ")
 		writeNode(type.nameNode)
 		writeDirectives(type.directives)
-		writeRaw(" ")
 		writeEnumValueDefinitions(type.values)
 	}
 
@@ -142,7 +150,6 @@ internal object Printer {
 		writeRaw("extend enum ")
 		writeNode(extension.nameNode)
 		writeDirectives(extension.directives)
-		writeRaw(" ")
 		writeEnumValueDefinitions(extension.values)
 	}
 
@@ -159,6 +166,7 @@ internal object Printer {
 		writeDirectives(definition.directives)
 	}
 
+	// https://spec.graphql.org/draft/#FieldDefinition
 	private fun IndentingWriter.writeNode(definition: GFieldDefinition) {
 		definition.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -191,6 +199,10 @@ internal object Printer {
 	}
 
 	private fun IndentingWriter.writeNode(definition: GFragmentDefinition) {
+		definition.descriptionNode?.let { descriptionNode ->
+			writeNode(descriptionNode)
+			writeRaw("\n")
+		}
 		writeRaw("fragment ")
 		writeNode(definition.nameNode)
 		writeVariableDefinitions(definition.variableDefinitions)
@@ -199,7 +211,6 @@ internal object Printer {
 		writeDirectives(definition.directives)
 		writeRaw(" ")
 		writeNode(definition.selectionSet)
-		writeLinebreak()
 	}
 
 	private fun IndentingWriter.writeNode(selection: GFragmentSelection) {
@@ -238,9 +249,10 @@ internal object Printer {
 	}
 
 	private fun IndentingWriter.writeNode(value: GIntValue) {
-		writeRaw(value.value.toString())
+		writeRaw(value.value)
 	}
 
+	// https://spec.graphql.org/draft/#InterfaceTypeDefinition
 	private fun IndentingWriter.writeNode(type: GInterfaceType) {
 		type.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -253,6 +265,7 @@ internal object Printer {
 		writeFieldDefinitions(type.fieldDefinitions)
 	}
 
+	// https://spec.graphql.org/draft/#InterfaceTypeExtension
 	private fun IndentingWriter.writeNode(extension: GInterfaceTypeExtension) {
 		writeRaw("extend interface ")
 		writeNode(extension.nameNode)
@@ -296,6 +309,9 @@ internal object Printer {
 		writeRaw("null")
 	}
 
+	// Alternative 2 of the production — no `FieldsDefinition` — is what `writeFieldDefinitions` emits for an empty field
+	// list: `type Hello`, never an illegal `type Hello {}`.
+	// https://spec.graphql.org/draft/#ObjectTypeDefinition
 	private fun IndentingWriter.writeNode(type: GObjectType) {
 		type.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -308,6 +324,7 @@ internal object Printer {
 		writeFieldDefinitions(type.fieldDefinitions)
 	}
 
+	// https://spec.graphql.org/draft/#ObjectTypeExtension
 	private fun IndentingWriter.writeNode(extension: GObjectTypeExtension) {
 		writeRaw("extend type ")
 		writeNode(extension.nameNode)
@@ -336,12 +353,21 @@ internal object Printer {
 	}
 
 	private fun IndentingWriter.writeNode(definition: GOperationDefinition) {
+		// A description rules out the short syntax: query shorthand has no slot for one, so printing it that way
+		// would silently drop the description and produce a document that no longer re-parses to this node.
+		// https://spec.graphql.org/draft/#sec-Language.Operations.Query-Shorthand
 		val canUseShortSyntax = definition.nameNode === null &&
+			definition.descriptionNode === null &&
 			definition.directives.isEmpty() &&
 			definition.variableDefinitions.isEmpty() &&
 			definition.type === GOperationType.query
 
 		if (!canUseShortSyntax) {
+			definition.descriptionNode?.let { descriptionNode ->
+				writeNode(descriptionNode)
+				writeRaw("\n")
+			}
+
 			writeRaw(definition.type.name)
 
 			definition.nameNode?.let { name ->
@@ -362,7 +388,6 @@ internal object Printer {
 		}
 
 		writeNode(definition.selectionSet)
-		writeLinebreak()
 	}
 
 	private fun IndentingWriter.writeNode(definition: GOperationTypeDefinition) {
@@ -371,6 +396,7 @@ internal object Printer {
 		writeNode(definition.type)
 	}
 
+	// https://spec.graphql.org/draft/#ScalarTypeDefinition
 	private fun IndentingWriter.writeNode(type: GScalarType) {
 		type.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -381,6 +407,7 @@ internal object Printer {
 		writeDirectives(type.directives)
 	}
 
+	// https://spec.graphql.org/draft/#ScalarTypeExtension
 	private fun IndentingWriter.writeNode(extension: GScalarTypeExtension) {
 		writeRaw("extend scalar ")
 		writeNode(extension.nameNode)
@@ -450,7 +477,9 @@ internal object Printer {
 		}
 	}
 
-	// FIXME proper escaping logic, line wrapping, indentation
+	// FIXME line wrapping, indentation
+	// https://spec.graphql.org/draft/#sec-String-Value
+	// https://spec.graphql.org/draft/#sec-String-Value.Escape-Sequences
 	private fun IndentingWriter.writeNode(value: GStringValue) {
 		val string = value.value
 
@@ -467,20 +496,14 @@ internal object Printer {
 				writeLinebreak()
 			}
 			writeRaw("\"\"\"")
-			writeLinebreak()
 		} else {
 			writeRaw("\"")
-			writeRaw(
-				string
-					.replace("\\", "\\\\")
-					.replace("\"", "\\\"")
-					.replace("\n", "\\n")
-					.replace("\r", "\\r"),
-			)
+			writeRaw(escapeStringCharacters(string))
 			writeRaw("\"")
 		}
 	}
 
+	// https://spec.graphql.org/draft/#UnionTypeDefinition
 	private fun IndentingWriter.writeNode(type: GUnionType) {
 		type.descriptionNode?.let { descriptionNode ->
 			writeNode(descriptionNode)
@@ -492,6 +515,7 @@ internal object Printer {
 		writePossibleTypes(type.possibleTypes)
 	}
 
+	// https://spec.graphql.org/draft/#UnionTypeExtension
 	private fun IndentingWriter.writeNode(extension: GUnionTypeExtension) {
 		writeRaw("extend union ")
 		writeNode(extension.nameNode)
@@ -500,6 +524,10 @@ internal object Printer {
 	}
 
 	private fun IndentingWriter.writeNode(definition: GVariableDefinition) {
+		definition.descriptionNode?.let { descriptionNode ->
+			writeNode(descriptionNode)
+			writeRaw("\n")
+		}
 		writeRaw("$")
 		writeNode(definition.nameNode)
 		writeRaw(": ")
@@ -588,10 +616,15 @@ internal object Printer {
 		}
 	}
 
+	// https://spec.graphql.org/draft/#EnumValuesDefinition
 	private fun IndentingWriter.writeEnumValueDefinitions(definitions: List<GEnumValueDefinition>) {
 		if (definitions.isEmpty()) {
 			return
 		}
+
+		// The separating space belongs to the block, not to the caller: an absent `EnumValuesDefinition` must leave no
+		// trailing whitespace behind, exactly as `writeFieldDefinitions` and `writeInputObjectTypeArguments` do.
+		writeRaw(" ")
 
 		val includeExtraLinebreak = definitions.any { it.description != null }
 
@@ -607,6 +640,7 @@ internal object Printer {
 		}
 	}
 
+	// https://spec.graphql.org/draft/#FieldsDefinition
 	private fun IndentingWriter.writeFieldDefinitions(definitions: List<GFieldDefinition>) {
 		if (definitions.isEmpty()) {
 			return
@@ -632,6 +666,9 @@ internal object Printer {
 		}
 	}
 
+	// The production's optional leading `&` is deliberately normalised away — `implements & A & B` prints as
+	// `implements A & B`.
+	// https://spec.graphql.org/draft/#ImplementsInterfaces
 	private fun IndentingWriter.writeImplementedInterfaces(interfaces: List<GNamedTypeRef>) {
 		if (interfaces.isEmpty()) {
 			return
@@ -687,6 +724,9 @@ internal object Printer {
 		}
 	}
 
+	// The production's optional leading `|` is deliberately normalised away — `union U = | A` prints as `union U = A`,
+	// matching graphql-js.
+	// https://spec.graphql.org/draft/#UnionMemberTypes
 	private fun IndentingWriter.writePossibleTypes(types: Collection<GNamedTypeRef>) {
 		if (types.isEmpty()) {
 			return
@@ -709,13 +749,62 @@ internal object Printer {
 		}
 
 		writeRaw("(")
-		definitions.forEachIndexed { index, definition ->
-			if (index > 0) {
-				writeRaw(", ")
-			}
 
-			writeNode(definition)
+		// A description has to sit on its own line, so one anywhere in the list breaks the whole list onto separate
+		// indented lines — the same shape [writeArgumentDefinitions] gives a described argument list.
+		if (definitions.any { it.descriptionNode !== null }) {
+			indented {
+				definitions.forEach { definition ->
+					writeLinebreak()
+					writeNode(definition)
+				}
+			}
+			writeLinebreak()
+		} else {
+			definitions.forEachIndexed { index, definition ->
+				if (index > 0) {
+					writeRaw(", ")
+				}
+
+				writeNode(definition)
+			}
 		}
+
 		writeRaw(")")
+	}
+
+	private const val escapedCodePointHexDigits = 4
+	private const val firstPrintableCodePoint = 0x20
+	private const val firstC1ControlCodePoint = 0x7F
+	private const val lastC1ControlCodePoint = 0x9F
+
+	/**
+	 * Escapes [string] for the single-quoted `StringValue` form: the `EscapedCharacter` table's named escapes plus
+	 * `\uXXXX` for every remaining C0 and C1 control character.
+	 *
+	 * Everything else is emitted verbatim, including `/` — which `EscapedCharacter` permits but does not require —
+	 * and a supplementary character, whose fixed-width surrogate-pair escape the specification discourages.
+	 */
+	// https://spec.graphql.org/draft/#sec-String-Value.Escape-Sequences
+	private fun escapeStringCharacters(string: String) = buildString(capacity = string.length) {
+		for (character in string) {
+			when (character) {
+				'"' -> append("\\\"")
+				'\\' -> append("\\\\")
+				'\b' -> append("\\b")
+				'\u000C' -> append("\\f")
+				'\n' -> append("\\n")
+				'\r' -> append("\\r")
+				'\t' -> append("\\t")
+
+				else ->
+					if (character.code < firstPrintableCodePoint || character.code in firstC1ControlCodePoint..lastC1ControlCodePoint) {
+						append("\\u")
+						append(character.code.toString(radix = 16).uppercase().padStart(length = escapedCodePointHexDigits, padChar = '0'))
+					} else {
+						append(character)
+					}
+			}
+		}
 	}
 }

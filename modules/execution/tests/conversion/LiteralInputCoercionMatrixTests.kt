@@ -129,6 +129,7 @@ private suspend fun literalMatrix(typeNames: List<String>): Map<String, String> 
 	}
 }
 
+// https://spec.graphql.org/draft/#sec-Boolean.Input-Coercion
 private val expectedBooleanCells = mapOf(
 	"Boolean <- true" to "Boolean:true",
 	"Boolean <- 1" to literalError("Int", "Boolean", "1", notBoolean("1")),
@@ -143,6 +144,7 @@ private val expectedBooleanCells = mapOf(
 	"Boolean <- {a: 1}" to literalError("Input object", "Boolean", "{\n\ta: 1\n}", notBoolean("{\n\ta: 1\n}")),
 )
 
+// https://spec.graphql.org/draft/#sec-Float.Input-Coercion
 private val expectedFloatCells = mapOf(
 	"Float <- true" to literalError("Boolean", "Float", "true", notNumeric("true")),
 	"Float <- 1" to "Double:1.0",
@@ -158,6 +160,7 @@ private val expectedFloatCells = mapOf(
 )
 
 /** The literal path uses ID's second message, distinct from the one its value paths use. */
+// https://spec.graphql.org/draft/#sec-ID.Input-Coercion
 private val expectedIdCells = mapOf(
 	"ID <- true" to literalError("Boolean", "ID", "true", notIdLiteral("true")),
 	"ID <- 1" to "String:1",
@@ -172,6 +175,7 @@ private val expectedIdCells = mapOf(
 	"ID <- {a: 1}" to literalError("Input object", "ID", "{\n\ta: 1\n}", notIdLiteral("{\n\ta: 1\n}")),
 )
 
+// https://spec.graphql.org/draft/#sec-Int.Input-Coercion
 private val expectedIntCells = mapOf(
 	"Int <- true" to literalError("Boolean", "Int", "true", notInteger("true")),
 	"Int <- 1" to "Int:1",
@@ -187,6 +191,7 @@ private val expectedIntCells = mapOf(
 	"Int <- {a: 1}" to literalError("Input object", "Int", "{\n\ta: 1\n}", notInteger("{\n\ta: 1\n}")),
 )
 
+// https://spec.graphql.org/draft/#sec-String.Input-Coercion
 private val expectedStringCells = mapOf(
 	"String <- true" to literalError("Boolean", "String", "true", notString("true")),
 	"String <- 1" to literalError("Int", "String", "1", notString("1")),
@@ -215,11 +220,20 @@ private val expectedEnumCells = mapOf(
 	"Color <- {a: 1}" to enumLiteralError("Input object", "{\n\ta: 1\n}"),
 )
 
-/** A custom scalar with no coercer accepts everything and yields `GValue.unwrap()`. */
+/**
+ * A custom scalar with no coercer accepts everything and yields `GValue.unwrap()`.
+ *
+ * An integer literal arrives as a `String`, deliberately: `GIntValue.value` carries the literal's raw digit string
+ * with no magnitude limit of its own, so `IntValue` carries every value the production admits and the 32-bit bound
+ * stays where §3.5.1 puts it, in `Int`'s input coercion. One stable Kotlin type for an integer literal of any
+ * magnitude is the point — narrowing to a fixed-width number would put a ceiling back on a production that has none.
+ * https://spec.graphql.org/draft/#sec-Float.Input-Coercion
+ * https://spec.graphql.org/draft/#IntValue
+ */
 private val expectedCustomScalarCells = mapOf(
 	"Custom <- true" to "Boolean:true",
-	"Custom <- 1" to "Int:1",
-	"Custom <- -1" to "Int:-1",
+	"Custom <- 1" to "String:1",
+	"Custom <- -1" to "String:-1",
 	"Custom <- 1.5" to "Double:1.5",
 	"Custom <- \"s\"" to "String:s",
 	"Custom <- \"1\"" to "String:1",
@@ -245,6 +259,63 @@ class LiteralInputCoercionMatrixTests {
 		assertEquals(
 			actual = literalMatrix(listOf("String", ENUM_TYPE, CUSTOM_TYPE)),
 			expected = expectedStringCells + expectedEnumCells + expectedCustomScalarCells,
+		)
+	}
+
+	// §3.5.2 Input Coercion: "both integer and float input values are accepted" for `Float`. §2.9.1's `IntValue`
+	// production carries no range limit — the 32-bit bound belongs to §3.5.1, which is `Int`'s *coercion* rule — so an
+	// integer literal beyond 32 bits must reach `Float` and coerce, not die at parse time.
+	//
+	// graphql@17.0.2 answers `number:2147483648` for the first case. Kept beside the matrix rather than added to the
+	// shared `literals` list, which would churn every type's row.
+	// https://spec.graphql.org/draft/#sec-Float.Input-Coercion
+	@Test
+	fun testFloatAcceptsAnIntegerLiteralBeyond32Bits() = runTest {
+		assertEquals(actual = literalCell(typeName = "Float", literal = "2147483648"), expected = "Double:2.147483648E9")
+		assertEquals(actual = literalCell(typeName = "Float", literal = "9007199254740993"), expected = "Double:9.007199254740992E15")
+	}
+
+	// The other side of the same change: `Int` must still refuse the out-of-range literal, and §3.5.1's SHOULD makes it
+	// a request error rather than a syntax error. The message is now the scalar's own — graphql@17.0.2 reports
+	// `Int cannot represent non 32-bit signed integer value: 2147483648` for the same document.
+	// https://spec.graphql.org/draft/#sec-Int.Input-Coercion
+	@Test
+	fun testIntRefusesAnIntegerLiteralBeyond32Bits() = runTest {
+		assertEquals(
+			actual = literalCell(typeName = "Int", literal = "2147483648"),
+			expected = literalError("Int", "Int", "2147483648", "Int cannot represent non 32-bit signed integer value: 2147483648"),
+		)
+		assertEquals(
+			actual = literalCell(typeName = "Int", literal = "-2147483649"),
+			expected = literalError("Int", "Int", "-2147483649", "Int cannot represent non 32-bit signed integer value: -2147483649"),
+		)
+	}
+
+	// The same two behaviours again, at a magnitude a `Long`-backed literal could never even have reached: `GIntValue`
+	// stores the literal's raw digit string with no ceiling of its own, so a forty-digit literal — nineteen digits
+	// past `Long.MAX_VALUE` — must still reach `Float` and coerce, and `Int` must still refuse it with its own
+	// out-of-range message, unquoted, exactly as at 32 and 64 bits.
+	// https://spec.graphql.org/draft/#IntValue
+	// https://spec.graphql.org/draft/#sec-Float.Input-Coercion
+	// https://spec.graphql.org/draft/#sec-Int.Input-Coercion
+	@Test
+	fun testFloatAcceptsAnIntegerLiteralBeyondLongRange() = runTest {
+		assertEquals(
+			actual = literalCell(typeName = "Float", literal = "1234567890123456789012345678901234567890"),
+			expected = "Double:1.2345678901234568E39",
+		)
+	}
+
+	@Test
+	fun testIntRefusesAnIntegerLiteralBeyondLongRange() = runTest {
+		assertEquals(
+			actual = literalCell(typeName = "Int", literal = "1234567890123456789012345678901234567890"),
+			expected = literalError(
+				"Int",
+				"Int",
+				"1234567890123456789012345678901234567890",
+				"Int cannot represent non 32-bit signed integer value: 1234567890123456789012345678901234567890",
+			),
 		)
 	}
 }

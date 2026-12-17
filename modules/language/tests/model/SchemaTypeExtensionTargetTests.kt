@@ -26,7 +26,7 @@ private fun buildErrors(sdl: String): List<String> {
 	return exception.errors.map { it.message }
 }
 
-// https://spec.graphql.org/draft/#sec-Type-System-Extensions
+// https://spec.graphql.org/draft/#sec-Type-Extensions
 class SchemaTypeExtensionTargetTests {
 
 	@Test
@@ -45,6 +45,8 @@ class SchemaTypeExtensionTargetTests {
 		)
 	}
 
+	// §3.8.3 clause 1 — "The named type must already be defined and must be a Union type."
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
 	@Test
 	fun extendingUndefinedUnion_throwsFromFactory() {
 		assertEquals(
@@ -117,6 +119,8 @@ class SchemaTypeExtensionTargetTests {
 		)
 	}
 
+	// §3.10.2 requirement 1 — "The named type must already be defined and must be an Input Object type."
+	// https://spec.graphql.org/draft/#sec-Input-Object-Extensions.Type-Validation
 	@Test
 	fun inputObjectExtensionOfObjectType_throwsFromFactory() {
 		assertEquals(
@@ -141,6 +145,7 @@ class SchemaTypeExtensionTargetTests {
 		)
 	}
 
+	// https://spec.graphql.org/draft/#sec-Union-Extensions.Type-Validation
 	@Test
 	fun unionExtensionOfObjectType_throwsFromFactory() {
 		assertEquals(

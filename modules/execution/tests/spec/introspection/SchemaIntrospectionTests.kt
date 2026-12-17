@@ -7,12 +7,14 @@ import io.fluidsonic.graphql.GraphQL
 import io.fluidsonic.graphql.Object
 import io.fluidsonic.graphql.default
 import io.fluidsonic.graphql.directives
+import io.fluidsonic.graphql.fieldDefinition
 import io.fluidsonic.graphql.resolve
 import io.fluidsonic.graphql.schema
 import io.fluidsonic.graphql.type
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -327,5 +329,81 @@ class SchemaIntrospectionTests {
 		@Suppress("UNCHECKED_CAST")
 		val data = result["data"] as Map<String, Any?>
 		assertNull(data["__type"])
+	}
+
+	@Test
+	fun testSchemaSubscriptionTypePresent() = runTest {
+		val schema = GraphQL.schema {
+			Query {
+				field("dummy" of String) { resolve { "" } }
+			}
+			Subscription {
+				field("somethingHappened" of String) { resolve { "" } }
+			}
+		}
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(
+			executor.execute(
+				"""
+			{
+			  __schema {
+			    subscriptionType { name }
+			  }
+			}
+				""".trimIndent(),
+			),
+		)
+
+		@Suppress("UNCHECKED_CAST")
+		val data = result["data"] as Map<String, Any?>
+
+		@Suppress("UNCHECKED_CAST")
+		val schemaData = data["__schema"] as Map<String, Any?>
+
+		@Suppress("UNCHECKED_CAST")
+		val subscriptionType = schemaData["subscriptionType"] as Map<String, Any?>
+		assertEquals(expected = "Subscription", actual = subscriptionType["name"])
+	}
+
+	// "`__schema` and `__type` … are accessible only in the root of a query operation" and are implicit — so they must
+	// carry the declared shape §4.2 gives them, must resolve on the query root and nowhere else, and must not appear in
+	// the root type's own `fields` list. graphql@17.0.2 answers the same for the same schema.
+	// https://spec.graphql.org/draft/#sec-Schema-Introspection
+	@Test
+	fun metaFieldsAreImplicitAndQueryRootOnly() = runTest {
+		val schema = GSchema
+			.parse("type Query { user: User } type User { id: String } type Mutation { touch: String }")
+			.valueOrThrow()
+		val queryType = assertNotNull(schema.queryType)
+		val userType = assertNotNull(schema.resolveType("User"))
+		val mutationType = assertNotNull(schema.resolveType("Mutation"))
+
+		val schemaField = assertNotNull(schema.fieldDefinition(name = "__schema", parentType = queryType))
+		assertEquals(actual = schemaField.type.toString(), expected = "__Schema!")
+		assertEquals(actual = schemaField.argumentDefinitions, expected = emptyList())
+
+		val typeField = assertNotNull(schema.fieldDefinition(name = "__type", parentType = queryType))
+		assertEquals(actual = typeField.type.toString(), expected = "__Type")
+		assertEquals(actual = typeField.argumentDefinitions.map { it.name to it.type.toString() }, expected = listOf("name" to "String!"))
+
+		for (parentType in listOf(userType, mutationType)) {
+			assertNull(schema.fieldDefinition(name = "__schema", parentType = parentType), "__schema must not exist on ${parentType.name}")
+			assertNull(schema.fieldDefinition(name = "__type", parentType = parentType), "__type must not exist on ${parentType.name}")
+		}
+
+		val executor = GExecutor.default(schema = schema)
+		val result = executor.serializeResult(executor.execute("{ __type(name: \"Query\") { fields { name } } }"))
+
+		@Suppress("UNCHECKED_CAST")
+		val data = result["data"] as Map<String, Any?>
+
+		@Suppress("UNCHECKED_CAST")
+		val type = data["__type"] as Map<String, Any?>
+
+		assertEquals(
+			actual = type["fields"],
+			expected = listOf(mapOf("name" to "user")),
+			message = "the meta-fields are implicit, so neither `__schema`, `__type` nor `__typename` may appear in the root type's fields",
+		)
 	}
 }

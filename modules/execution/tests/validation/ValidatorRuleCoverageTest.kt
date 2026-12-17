@@ -25,8 +25,8 @@ import io.fluidsonic.graphql.GValidationRule
 import io.fluidsonic.graphql.MaxIntrospectionDepthRule
 import io.fluidsonic.graphql.ObjectFieldExistenceRule
 import io.fluidsonic.graphql.ObjectFieldNameExclusivityRule
-import io.fluidsonic.graphql.ObjectFieldRequirementRule
 import io.fluidsonic.graphql.OperationDefinitionNameExclusivityRule
+import io.fluidsonic.graphql.OperationTypeExistenceRule
 import io.fluidsonic.graphql.ScalarLeavesRule
 import io.fluidsonic.graphql.SelectionUnambiguityRule
 import io.fluidsonic.graphql.SubscriptionRootFieldExclusivityRule
@@ -301,17 +301,18 @@ private val ruleCases = listOf(
 		expectedMessage = "An input object can only have a single field named 'a'.",
 	),
 	RuleCase(
-		rule = ::ObjectFieldRequirementRule,
-		document = "{ withRequiredInput(input: { }) }",
-		expectedMessage = "Value for Input type 'RequiredIn' is missing required field 'a'.",
-	),
-	RuleCase(
 		rule = ::OperationDefinitionNameExclusivityRule,
 		document = """
 			query Named { id }
 			query Named { int }
 		""",
 		expectedMessage = "The document must not contain multiple operations with the same name 'Named'.",
+	),
+	// RULE_SCHEMA declares no mutation root type, so a mutation operation has no root type to select against.
+	RuleCase(
+		rule = ::OperationTypeExistenceRule,
+		document = "mutation Named { id }",
+		expectedMessage = "The schema does not support mutation operations.",
 	),
 	RuleCase(
 		rule = ::ScalarLeavesRule,

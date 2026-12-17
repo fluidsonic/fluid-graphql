@@ -37,7 +37,6 @@ class DocumentBuilderTests {
 						name
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -65,7 +64,6 @@ class DocumentBuilderTests {
 						name
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -94,13 +92,11 @@ class DocumentBuilderTests {
 					email
 				}
 
-
 				{
 					user {
 						...userFields
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -135,7 +131,6 @@ class DocumentBuilderTests {
 						}
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -172,7 +167,6 @@ class DocumentBuilderTests {
 						}
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -201,7 +195,6 @@ class DocumentBuilderTests {
 						email @include(if: ${'$'}includeEmail)
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -233,7 +226,6 @@ class DocumentBuilderTests {
 						name
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -262,13 +254,11 @@ class DocumentBuilderTests {
 					name
 				}
 
-
 				{
 					user {
 						...userFields @include(if: true)
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -295,7 +285,6 @@ class DocumentBuilderTests {
 						}
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -324,7 +313,6 @@ class DocumentBuilderTests {
 						}
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -354,13 +342,11 @@ class DocumentBuilderTests {
 					}
 				}
 
-
 				mutation UpdateUser {
 					updateUser(name: "Bob") {
 						id
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -386,7 +372,6 @@ class DocumentBuilderTests {
 						id
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -418,7 +403,6 @@ class DocumentBuilderTests {
 						id
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}
@@ -446,7 +430,6 @@ class DocumentBuilderTests {
 						id
 					}
 				}
-
 			""".trimIndent(),
 		)
 	}

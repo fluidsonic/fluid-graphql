@@ -7,6 +7,11 @@ package io.fluidsonic.graphql
  * Used in [GError.path] to pinpoint where in the response an error occurred.
  * Build paths incrementally with [addName] / [addIndex], or use [Builder] when constructing
  * a path during execution.
+ *
+ * A [Element.Name] segment is a *response key* — a field's alias when it has one, its name otherwise — never
+ * the name of the field definition, and an [Element.Index] segment is 0-indexed.
+ *
+ * @see <a href="https://spec.graphql.org/draft/#sec-Response-Position">GraphQL specification: Response Position</a>
  */
 // FIXME refactor
 public class GPath(elements: List<Element> = emptyList()) {
